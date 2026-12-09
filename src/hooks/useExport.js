@@ -11,7 +11,7 @@ import { useContext, useCallback, useState } from "react";
 import { ResumeInfoContext } from "../context/ResumeInfoContext";
 
 // ─── tiny HTML → plain-text helper ───────────────────────────────────────────
-function htmlToText(html = "") {
+export function htmlToText(html = "") {
   if (!html) return "";
   return html
     .replace(/<br\s*\/?>/gi, "\n")
@@ -75,7 +75,7 @@ function exportPDF(resumeTitle) {
 }
 
 // ─── TXT ─────────────────────────────────────────────────────────────────────
-function exportTXT(data, title) {
+export function buildTxtContent(data) {
   const {
     firstName = "", lastName = "", role = "", email = "", phone = "",
     location = "", city = "", country = "",
@@ -201,7 +201,11 @@ function exportTXT(data, title) {
     });
   }
 
-  const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+  return lines.join("\n");
+}
+
+function exportTXT(data, title) {
+  const blob = new Blob([buildTxtContent(data)], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
