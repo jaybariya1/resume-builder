@@ -108,7 +108,7 @@ function dateRange(start, end, current) {
   return s || e || "";
 }
 
-const Template5 = ({ data }) => {
+const Template5 = ({ data, previewId }) => {
 
   const {
     firstName = "",
@@ -171,7 +171,7 @@ const Template5 = ({ data }) => {
 
   return (
     <main
-      id="resume-preview"
+      id={previewId}
       style={{
         ...styles.page,
         fontSize: fontSize ? `${fontSize}px` : styles.page.fontSize

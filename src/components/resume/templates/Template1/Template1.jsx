@@ -2,7 +2,7 @@ import React from "react";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
 
-const Template1 = ({ data }) => {
+const Template1 = ({ data, previewId }) => {
   const {
     firstName = "",
     lastName = "",
@@ -37,7 +37,7 @@ const Template1 = ({ data }) => {
 
   return (
     <main
-      id="resume-preview"
+      id={previewId}
       className="w-[794px] min-h-[1123px] mx-auto bg-white text-black flex flex-col"
       style={{ fontFamily: fontFamily || "'Arial', 'Helvetica Neue', sans-serif", fontSize: fontSize ? `${fontSize}px` : '12px' }}
     >

@@ -1,7 +1,7 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
 
-const Template9 = ({ data, accentColor = "#000000" }) => {
+const Template9 = ({ data, accentColor = "#000000", previewId }) => {
   const {
     firstName = "",
     lastName = "",
@@ -69,7 +69,7 @@ const Template9 = ({ data, accentColor = "#000000" }) => {
 
   return (
     <main
-      id="resume-preview"
+      id={previewId}
       className="w-[794px] min-h-[1123px] mx-auto bg-white text-black"
       style={{
         fontFamily: fontFamily || "'Georgia', 'Times New Roman', serif",

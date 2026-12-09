@@ -33,7 +33,7 @@ const IconCert = () => (
   </svg>
 );
 
-const Template6 = ({ data, accentColor = "#d4a017" }) => {
+const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
   const {
     firstName = "",
     lastName = "",
@@ -77,7 +77,7 @@ const Template6 = ({ data, accentColor = "#d4a017" }) => {
 
   return (
     <main
-      id="resume-preview"
+      id={previewId}
       className="w-[794px] min-h-[1123px] mx-auto bg-white text-black"
       style={{
         fontFamily: fontFamily || "'Calibri', 'Arial', sans-serif",

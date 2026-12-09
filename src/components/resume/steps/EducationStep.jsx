@@ -5,12 +5,11 @@ import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { Plus, Trash, GraduationCap, GripVertical, Sparkles, ChevronUp } from "lucide-react";
 import RichTextEditor from "../TextEditor";
-import { generateExperienceBullets, improveExperience } from "../../../services/aiGenerator";
 import { useDragSort } from "../../../hooks/useDragSort";
 import { useScrollContext } from "../../../context/ScrollContext";
 
 const EducationStep = () => {
-  const { resumeData, setResumeData, setIsGenerating } = useContext(ResumeInfoContext);
+  const { resumeData, setResumeData } = useContext(ResumeInfoContext);
   const [collapsed, setCollapsed] = useState({});
 
   const addEducation = () => {
@@ -45,40 +44,6 @@ const EducationStep = () => {
 
   const toggleCollapse = (id) =>
     setCollapsed(prev => ({ ...prev, [id]: !prev[id] }));
-
-  const handleGenerate = async (edu) => {
-    const contextTitle = edu.degree || resumeData.role || "";
-    const school = edu.school || "";
-    if (!contextTitle && !school) return;
-
-    const currentText = typeof edu.description === "string" ? edu.description : "";
-    const educationHint =
-      "Write concise resume bullet points tailored to this education entry (relevant coursework, academic honors, projects, or achievements).";
-
-    try {
-      setIsGenerating(true);
-      const content = currentText.trim()
-        ? await improveExperience({
-            jobTitle: [contextTitle, school].filter(Boolean).join(" at "),
-            currentText,
-            userPrompt: educationHint,
-          })
-        : await generateExperienceBullets({
-            jobTitle: contextTitle,
-            company: school,
-            skills: resumeData.skills,
-            currentText: "",
-            userPrompt: educationHint,
-          });
-      if (content) {
-        updateEducation(edu.id, "description", content);
-      }
-    } catch (err) {
-      console.error("[EducationStep] AI generation failed:", err);
-    } finally {
-      setIsGenerating(false);
-    }
-  };
 
   const education = resumeData.education || [];
 
@@ -163,17 +128,22 @@ const EducationStep = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between mb-1">
                     <Label className="text-xs">Description</Label>
                     <Button
-                      onClick={() => handleGenerate(edu)}
-                      disabled={!edu.degree && !edu.school && !resumeData.role}
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      title="Education AI optimization is temporarily unavailable"
                       size="sm"
-                      className="h-7 text-xs gap-1.5 bg-gradient-to-r from-orange-500 to-red-500 text-white border-0 hover:from-orange-600 hover:to-red-600 disabled:opacity-50"
+                      className="h-7 text-xs gap-1.5 bg-stone-200 text-stone-500 border-0 cursor-not-allowed hover:bg-stone-200"
                     >
                       <Sparkles className="w-3 h-3" /> AI Optimize
                     </Button>
                   </div>
+                  <p className="text-[11px] text-muted-foreground mb-2">
+                    Education AI optimization is temporarily unavailable. You can still edit your description below.
+                  </p>
                   <RichTextEditor value={edu.description} onChange={(val) => updateEducation(edu.id, "description", val)} />
                 </div>
               </div>

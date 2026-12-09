@@ -29,7 +29,7 @@ export function htmlToText(html = "") {
 }
 
 // ─── PDF ─────────────────────────────────────────────────────────────────────
-function exportPDF(resumeTitle) {
+export function exportPDF(_resumeTitle, { fallbackTimeoutMs = 60000 } = {}) {
   return new Promise((resolve) => {
     const element = document.getElementById("resume-preview");
     if (!element) { resolve(); return; }
@@ -62,15 +62,33 @@ function exportPDF(resumeTitle) {
     const nextSibling = element.nextSibling;
     container.appendChild(element);
 
+    let cleanedUp = false;
+    let fallbackTimer = null;
+
     const cleanup = () => {
-      nextSibling
-        ? parent.insertBefore(element, nextSibling)
-        : parent.appendChild(element);
+      if (cleanedUp) return;
+      cleanedUp = true;
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      window.removeEventListener("afterprint", cleanup);
+      if (parent && element.parentNode === container) {
+        nextSibling && nextSibling.parentNode === parent
+          ? parent.insertBefore(element, nextSibling)
+          : parent.appendChild(element);
+      }
       style.textContent = "";
       resolve();
     };
+
     window.addEventListener("afterprint", cleanup, { once: true });
-    window.print();
+    fallbackTimer = setTimeout(cleanup, fallbackTimeoutMs);
+    try {
+      window.print();
+    } catch {
+      cleanup();
+    }
   });
 }
 

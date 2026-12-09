@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { render, fireEvent, cleanup } from "@testing-library/react";
 
 const mockInvoke = vi.fn();
 
@@ -220,135 +220,43 @@ describe("aiGenerator service — argument forwarding & contract preservation", 
   });
 });
 
-describe("EducationStep AI optimization flow", () => {
+describe("EducationStep AI optimization temporarily disabled", () => {
   function Wrapper({ initialData }) {
     const [resumeData, setResumeData] = useState(initialData);
-    const [isGenerating, setIsGenerating] = useState(false);
     return (
-      <ResumeInfoContext.Provider value={{ resumeData, setResumeData, isGenerating, setIsGenerating }}>
+      <ResumeInfoContext.Provider value={{ resumeData, setResumeData }}>
         <EducationStep />
       </ResumeInfoContext.Provider>
     );
   }
 
-  it("sends single-entry degree/school context (never education array) when generating new description", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { success: true, data: "<ul><li>Dean's List, Distributed Systems coursework</li></ul>" },
-      error: null,
-    });
-
-    const { getAllByRole } = render(
+  it("disables AI Optimize, shows unavailable notice, and never invokes ai-resume", () => {
+    const { getAllByRole, getAllByText, container } = render(
       <Wrapper
         initialData={{
           role: "Software Engineer",
           skills: [{ id: "s1", name: "Algorithms" }],
           education: [
-            { id: "edu-1", degree: "B.S. Computer Science", school: "MIT", location: "Cambridge", graduationDate: "2024-05", gpa: "", description: "" },
-            { id: "edu-2", degree: "M.S. AI", school: "Stanford", location: "CA", graduationDate: "2026-05", gpa: "", description: "" },
+            { id: "edu-1", degree: "B.S. Computer Science", school: "MIT", location: "Cambridge", graduationDate: "2024-05", gpa: "", description: "<p>Existing MIT coursework</p>" },
+            { id: "edu-2", degree: "M.S. AI", school: "Stanford", location: "CA", graduationDate: "2026-05", gpa: "", description: "<p>Existing Stanford thesis</p>" },
           ],
         }}
       />
     );
 
     const buttons = getAllByRole("button", { name: /ai optimize/i });
-    fireEvent.click(buttons[0]);
+    expect(buttons).toHaveLength(2);
 
-    await waitFor(() => expect(mockInvoke).toHaveBeenCalledTimes(1));
-
-    const [fnName, opts] = mockInvoke.mock.calls[0];
-    expect(fnName).toBe("ai-resume");
-    expect(opts.body.type).toBe("experience");
-    expect(opts.body.payload.jobTitle).toBe("B.S. Computer Science");
-    expect(opts.body.payload.company).toBe("MIT");
-    expect(typeof opts.body.payload.currentText).toBe("string");
-    expect(Array.isArray(opts.body.payload.currentText)).toBe(false);
-    expect(opts.body.payload.userPrompt).toMatch(/education/i);
-  });
-
-  it("uses improve_experience when education entry already has description text", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { success: true, data: "<ul><li>Improved academic highlights</li></ul>" },
-      error: null,
-    });
-
-    const { getByRole } = render(
-      <Wrapper
-        initialData={{
-          role: "Software Engineer",
-          skills: [],
-          education: [
-            { id: "edu-1", degree: "B.S. CS", school: "State U", location: "", graduationDate: "", gpa: "", description: "<p>Relevant coursework in OS</p>" },
-          ],
-        }}
-      />
-    );
-
-    fireEvent.click(getByRole("button", { name: /ai optimize/i }));
-
-    await waitFor(() => expect(mockInvoke).toHaveBeenCalledTimes(1));
-
-    const [fnName, opts] = mockInvoke.mock.calls[0];
-    expect(fnName).toBe("ai-resume");
-    expect(opts.body.type).toBe("improve_experience");
-    expect(opts.body.payload.jobTitle).toBe("B.S. CS at State U");
-    expect(opts.body.payload.currentText).toBe("<p>Relevant coursework in OS</p>");
-    expect(opts.body.payload.userPrompt).toMatch(/education/i);
-  });
-
-  it("leaves other education entries unchanged and does not overwrite existing description on error", async () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    let latestState = null;
-
-    function ObservedWrapper({ initialData }) {
-      const [resumeData, setResumeData] = useState(initialData);
-      const [isGenerating, setIsGenerating] = useState(false);
-      latestState = resumeData;
-      return (
-        <ResumeInfoContext.Provider value={{ resumeData, setResumeData, isGenerating, setIsGenerating }}>
-          <EducationStep />
-        </ResumeInfoContext.Provider>
-      );
+    for (const btn of buttons) {
+      expect(btn.disabled).toBe(true);
+      fireEvent.click(btn);
     }
 
-    // First call succeeds on entry 1; second call fails on entry 1
-    mockInvoke
-      .mockResolvedValueOnce({
-        data: { success: true, data: "<ul><li>Updated entry 1</li></ul>" },
-        error: null,
-      })
-      .mockResolvedValueOnce({
-        data: { success: false, error: "AI service error" },
-        error: null,
-      });
+    expect(mockInvoke).not.toHaveBeenCalled();
+    expect(getAllByText(/education ai optimization is temporarily unavailable/i)).toHaveLength(2);
 
-    const { getAllByRole } = render(
-      <ObservedWrapper
-        initialData={{
-          role: "Software Engineer",
-          skills: [],
-          education: [
-            { id: "edu-1", degree: "B.S. CS", school: "MIT", location: "", graduationDate: "", gpa: "", description: "" },
-            { id: "edu-2", degree: "M.S. AI", school: "Stanford", location: "", graduationDate: "", gpa: "", description: "<p>Original Stanford description</p>" },
-          ],
-        }}
-      />
-    );
-
-    const buttons = getAllByRole("button", { name: /ai optimize/i });
-    fireEvent.click(buttons[0]);
-
-    await waitFor(() => {
-      expect(latestState.education[0].description).toBe("<ul><li>Updated entry 1</li></ul>");
-    });
-    // Entry 2 must remain completely untouched
-    expect(latestState.education[1].description).toBe("<p>Original Stanford description</p>");
-
-    // Now trigger an AI error on entry 1 — its existing description must NOT be overwritten
-    fireEvent.click(buttons[0]);
-    await waitFor(() => expect(mockInvoke).toHaveBeenCalledTimes(2));
-    expect(latestState.education[0].description).toBe("<ul><li>Updated entry 1</li></ul>");
-    expect(latestState.education[1].description).toBe("<p>Original Stanford description</p>");
-
-    consoleSpy.mockRestore();
+    const editors = container.querySelectorAll("[contenteditable]");
+    expect(editors[0].innerHTML).toContain("Existing MIT coursework");
+    expect(editors[1].innerHTML).toContain("Existing Stanford thesis");
   });
 });

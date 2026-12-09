@@ -13,7 +13,7 @@ import { ResumeInfoContext } from "../../context/ResumeInfoContext";
  * inside a smaller container while keeping the real A4 pixel dimensions intact
  * (794 × 1123 px).  The outer wrapper is sized to match the visible footprint.
  */
-const ResumePreview = ({ selectedId, accentColor, data, scale }) => {
+const ResumePreview = ({ selectedId, accentColor, data, scale, isExportTarget = false }) => {
   const ctx = useContext(ResumeInfoContext);
 
   // Resolve data: prop wins over context
@@ -63,14 +63,24 @@ const ResumePreview = ({ selectedId, accentColor, data, scale }) => {
             pointerEvents: "none",
           }}
         >
-          <SelectedTemplate data={resolvedData} accentColor={resolvedAccent} />
+          <SelectedTemplate
+            data={resolvedData}
+            accentColor={resolvedAccent}
+            previewId={isExportTarget ? "resume-preview" : undefined}
+          />
         </div>
       </div>
     );
   }
 
   // Normal (full-size) mode — used inside the editor
-  return <SelectedTemplate data={resolvedData} accentColor={resolvedAccent} />;
+  return (
+    <SelectedTemplate
+      data={resolvedData}
+      accentColor={resolvedAccent}
+      previewId={isExportTarget ? "resume-preview" : undefined}
+    />
+  );
 };
 
 export default ResumePreview;

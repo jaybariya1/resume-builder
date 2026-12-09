@@ -312,6 +312,13 @@ export default function ResumeEditor({ mode }) {
   const isSaving = useRef(false);
   const isInitialMount = useRef(true);
   const lastSavedVersion = useRef(null);
+  const activeResumeIdRef = useRef(id || resumeData?.id || null);
+  const justCreatedIdRef = useRef(null);
+  const pendingSaveDataRef = useRef(null);
+  const latestResumeDataRef = useRef(resumeData);
+  const isUnmountedRef = useRef(false);
+
+  latestResumeDataRef.current = resumeData;
 
   // ── step order & collapse state ──────────────────────────────────────────
   // middleOrder: array of step ids for the draggable middle sections
@@ -355,21 +362,38 @@ export default function ResumeEditor({ mode }) {
 
   // ── load resume ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (mode === "edit") loadResumeById(id);
+    if (id) {
+      activeResumeIdRef.current = id;
+    }
+    if (mode === "edit" && id) {
+      // Skip re-fetching right after our own first create navigation (/resume/new -> /resume/:id)
+      if (justCreatedIdRef.current && String(justCreatedIdRef.current) === String(id)) {
+        justCreatedIdRef.current = null;
+        return;
+      }
+      isInitialMount.current = true;
+      loadResumeById(id);
+    }
   }, [mode, id]);
 
   // ── sync template/accent → resumeData ────────────────────────────────────
   useEffect(() => {
-  
-    setResumeData((prev) => ({ ...prev, templateId: selectedId }));
-  }, [selectedId]);
+    if (mode === "edit" && !resumeData?.id) return;
+    setResumeData((prev) =>
+      prev.templateId === selectedId ? prev : { ...prev, templateId: selectedId }
+    );
+  }, [selectedId, mode, resumeData?.id]);
   useEffect(() => {
-    setResumeData((prev) => ({ ...prev, accentColor }));
-  }, [accentColor]);
+    if (mode === "edit" && !resumeData?.id) return;
+    setResumeData((prev) =>
+      prev.accentColor === accentColor ? prev : { ...prev, accentColor }
+    );
+  }, [accentColor, mode, resumeData?.id]);
 
   // ── restore from loaded resume ───────────────────────────────────────────
   useEffect(() => {
     if (!resumeData?.id) return;
+    activeResumeIdRef.current = resumeData.id;
     if (resumeData.templateId) setSelectedId(resumeData.templateId);
     if (resumeData.accentColor !== undefined)
       setAccentColor(resumeData.accentColor || null);
@@ -388,6 +412,12 @@ export default function ResumeEditor({ mode }) {
     // Restore middle order
     if (resumeData.stepOrder && Array.isArray(resumeData.stepOrder)) {
       setMiddleOrder(resumeData.stepOrder);
+    }
+
+    // Record loaded snapshot as baseline in edit mode so initial load doesn't trigger a redundant save
+    if (mode === "edit" && isInitialMount.current) {
+      lastSavedVersion.current = JSON.parse(JSON.stringify(resumeData));
+      isInitialMount.current = false;
     }
   }, [resumeData?.id]);
 
@@ -497,48 +527,94 @@ export default function ResumeEditor({ mode }) {
   });
 
   // ── save to DB ────────────────────────────────────────────────────────────
-  const saveToDatabase = async (currentData) => {
-    if (isSaving.current) return;
-    // Never auto-save if there's no id -- avoids re-creating a deleted resume
-    if (!currentData?.id && mode !== "create") return;
-    if (!currentData || isEqual(currentData, lastSavedVersion.current)) {
-      setSaveStatus("Saved");
+  const saveToDatabase = useCallback(async (currentData) => {
+    if (!currentData) return;
+
+    // Queue latest data instead of firing concurrent saves or dropping edits
+    if (isSaving.current) {
+      pendingSaveDataRef.current = currentData;
       return;
     }
-    setSaveStatus("Saving...");
+
+    const existingId = activeResumeIdRef.current || currentData.id || id || null;
+
+    // Never auto-save in edit mode if there's no id -- avoids re-creating a deleted resume
+    if (!existingId && mode !== "create") return;
+
+    const dataWithId = existingId && currentData.id !== existingId
+      ? { ...currentData, id: existingId }
+      : currentData;
+
+    if (isEqual(dataWithId, lastSavedVersion.current)) {
+      if (!isUnmountedRef.current) setSaveStatus("Saved");
+      return;
+    }
+
+    if (!isUnmountedRef.current) setSaveStatus("Saving...");
+    isSaving.current = true;
     try {
-      isSaving.current = true;
-      let response;
-      if (id == undefined) {
-        response = await saveResume(
-          "create",
-          currentData.id || null,
-          currentData,
-        );
-      } else {
-        response = await saveResume("edit", id, currentData);
+      const effectiveMode = existingId ? "edit" : "create";
+      const response = await saveResume(effectiveMode, existingId, dataWithId);
+      const resolvedId = response ?? existingId;
+
+      if (resolvedId != null) {
+        activeResumeIdRef.current = resolvedId;
       }
-      if (response != null) {
-        currentData.id = response;
-        setResumeData((prev) => ({ ...prev, id: response }));
+
+      const savedSnapshot = resolvedId != null
+        ? { ...dataWithId, id: resolvedId }
+        : { ...dataWithId };
+
+      lastSavedVersion.current = JSON.parse(JSON.stringify(savedSnapshot));
+
+      if (!isUnmountedRef.current) {
+        if (resolvedId != null && currentData.id !== resolvedId) {
+          setResumeData((prev) =>
+            prev.id === resolvedId ? prev : { ...prev, id: resolvedId }
+          );
+        }
+        setSaveStatus("Saved");
+
+        // Update URL once after the first successful creation (/resume/new -> /resume/:id)
+        if (!existingId && resolvedId != null && !id) {
+          justCreatedIdRef.current = String(resolvedId);
+          navigate(`/resume/${resolvedId}`, { replace: true });
+        }
       }
-      lastSavedVersion.current = JSON.parse(JSON.stringify(currentData));
-      setSaveStatus("Saved");
     } catch (err) {
       console.error("Autosave error:", err);
-      setSaveStatus("Error");
+      if (!isUnmountedRef.current) setSaveStatus("Error");
     } finally {
       isSaving.current = false;
+      const queued = pendingSaveDataRef.current;
+      pendingSaveDataRef.current = null;
+      if (queued && !isUnmountedRef.current) {
+        saveToDatabase(queued);
+      }
     }
-  };
+  }, [id, mode, navigate, saveResume, setResumeData]);
 
   const debouncedSave = useCallback(
-    debounce((data) => saveToDatabase(data), 1500),
-    [mode, id],
+    debounce((data) => {
+      saveToDatabase(data);
+    }, 1500),
+    [saveToDatabase],
   );
 
   useEffect(() => {
+    isUnmountedRef.current = false;
+    return () => {
+      isUnmountedRef.current = true;
+      debouncedSave.cancel();
+    };
+  }, [debouncedSave]);
+
+  useEffect(() => {
     if (resumeData && Object.keys(resumeData).length > 0) {
+      if (mode === "edit" && !resumeData.id) {
+        // Wait for loadResumeById to populate edit-mode data before tracking dirty state
+        return;
+      }
       if (isInitialMount.current) {
         lastSavedVersion.current = JSON.parse(JSON.stringify(resumeData));
         isInitialMount.current = false;
@@ -549,22 +625,25 @@ export default function ResumeEditor({ mode }) {
         debouncedSave(resumeData);
       }
     }
-  }, [resumeData, debouncedSave]);
+  }, [resumeData, mode, debouncedSave]);
 
-  useEffect(() => () => debouncedSave.cancel(), [debouncedSave]);
-
+  // Warn before unloading ONLY when there are unsaved changes; do NOT fire async saves in beforeunload
   useEffect(() => {
     const handler = (e) => {
-      // Only save on unload if there is a valid id -- never re-create a deleted resume
-      if (resumeData?.id || mode === "create") {
-        saveResume(mode, mode === "edit" ? id : null, resumeData);
+      const current = latestResumeDataRef.current;
+      const hasUnsaved =
+        isSaving.current ||
+        (current &&
+          lastSavedVersion.current &&
+          !isEqual(current, lastSavedVersion.current));
+      if (hasUnsaved) {
+        e.preventDefault();
+        e.returnValue = "";
       }
-      e.preventDefault();
-      e.returnValue = "";
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [resumeData]);
+  }, []);
 
   // ── export (PDF / DOCX / TXT) handled by useExport hook ─────────────────
 
@@ -960,7 +1039,7 @@ export default function ResumeEditor({ mode }) {
                     boxShadow: "0 4px 32px rgba(0,0,0,0.13)",
                   }}
                 >
-                  <ResumePreview selectedId={selectedId} accentColor={accentColor} />
+                  <ResumePreview selectedId={selectedId} accentColor={accentColor} isExportTarget />
                 </div>
               </div>
             ) : (
@@ -981,7 +1060,7 @@ export default function ResumeEditor({ mode }) {
                     boxShadow: "0 4px 32px rgba(0,0,0,0.13)",
                   }}
                 >
-                  <ResumePreview selectedId={selectedId} accentColor={accentColor} />
+                  <ResumePreview selectedId={selectedId} accentColor={accentColor} isExportTarget />
                 </div>
               </div>
             )}
