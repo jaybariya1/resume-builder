@@ -20,7 +20,7 @@ export default function HomePage() {
             <div style={{ width: 32, height: 32, borderRadius: 9, background: "linear-gradient(135deg, #f97316, #ef4444)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <Sparkles size={16} color="white" />
             </div>
-            <span style={{ fontSize: 18, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>AI Resume</span>
+            <span style={{ fontSize: 18, fontWeight: 800, color: "#0f172a", letterSpacing: "-0.02em" }}>SkillSync AI</span>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => navigate("/auth")} style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid #e2e8f0", backgroundColor: "white", fontSize: 14, fontWeight: 600, color: "#374151", cursor: "pointer" }}>
@@ -83,9 +83,9 @@ export default function HomePage() {
           <div style={{ width: 28, height: 28, borderRadius: 8, background: "linear-gradient(135deg, #f97316, #ef4444)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Sparkles size={14} color="white" />
           </div>
-          <span style={{ fontSize: 16, fontWeight: 800, color: "white" }}>AI Resume</span>
+          <span style={{ fontSize: 16, fontWeight: 800, color: "white" }}>SkillSync AI</span>
         </div>
-        <p style={{ fontSize: 13, color: "#64748b", margin: 0 }}>© 2026 AI Resume Builder. All rights reserved.</p>
+        <p style={{ fontSize: 13, color: "#64748b", margin: 0 }}>© 2026 SkillSync AI. All rights reserved.</p>
       </footer>
     </div>
   );

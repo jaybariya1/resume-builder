@@ -51,10 +51,7 @@ export default function Hero() {
             </div>
             
             <div className="mt-8 flex items-center gap-8 text-sm text-muted-foreground">
-              <div className="flex items-center gap-2">
-                <Zap className="h-4 w-4 text-primary" />
-                <span>ATS Optimized</span>
-              </div>
+              
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" />
                 <span>AI Content Generation</span>

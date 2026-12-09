@@ -1,13 +1,2 @@
-async function saveResume(resumeData) {
-  const { data, error } = await supabase
-    .from("resumes")
-    .upsert({
-      title: resumeData.title,
-      content: resumeData,      // JSON
-      updated_at: new Date(),
-    });
-
-  if (error) {
-    console.error("Save failed", error);
-  }
-}
+// This file is intentionally empty.
+// Resume save/load logic lives in ResumeInfoContext.jsx (saveResume, loadResumeById).

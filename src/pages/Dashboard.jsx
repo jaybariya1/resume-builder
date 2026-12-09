@@ -5,9 +5,11 @@ import { useAuth } from "../context/AuthContext.jsx";
 import ResumePreview from "../components/resume/ResumePreview.jsx";
 import {
   Plus, FileText, Edit3, Trash2, Copy, Search,
-  Sparkles, Briefcase, TrendingUp, BarChart2,
-  Download, ChevronDown,
+  Sparkles, Briefcase, TrendingUp, BarChart2, Target,
+  Download, ChevronDown, CheckCircle2, XCircle, AlertCircle,
+  Clock, ChevronRight, Zap,
 } from "lucide-react";
+import { loadSkillGapAnalyses } from "../services/skillGapAnalyzer";
 import { template } from "lodash";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -17,14 +19,15 @@ function formatDate(dateString) {
   return date.toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
 }
 
-function completeness(content = {}) {
+function completeness(resume = {}) {
+  const content = resume.content || {};
   const checks = [
-    content.firstName || content.lastName,
-    content.email,
+    resume.full_name,
+    resume.email,
     content.summary,
     (content.experience || []).some(e => e.title),
-    (content.education || []).some(e => e.degree || e.school),
-    (content.skills || []).some(e => e.name),
+    (content.education  || []).some(e => e.degree || e.school),
+    (content.skills     || []).some(e => e.name),
   ];
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
 }
@@ -107,7 +110,17 @@ function ResumeCard({ resume, onEdit, onDelete, onDuplicate }) {
   const [duplicating, setDuplicating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const confirmRef = React.useRef(null);
-  const content = resume.content || {};
+  // Build a preview-compatible data object from top-level columns + content blob
+  const previewData = {
+    ...(resume.content || {}),
+    firstName: (resume.full_name || "").split(" ")[0] || "",
+    lastName:  (resume.full_name || "").split(" ").slice(1).join(" ") || "",
+    role:      resume.role || "",
+    email:     resume.email || "",
+    templateId: resume.template_id || "",
+    accentColor: resume.accent_color || null,
+    profilePhoto: resume.profile_photo || "",
+  };
 
   React.useEffect(() => {
     if (!confirmDelete) return;
@@ -137,9 +150,9 @@ function ResumeCard({ resume, onEdit, onDelete, onDuplicate }) {
         title="Open resume"
       >
         <ResumePreview
-          data={content}
-          selectedId={content.templateId}
-          accentColor={content.accent}
+          data={previewData}
+          selectedId={resume.template_id}
+          accentColor={resume.accent_color}
           scale={200 / 794}
         />
       </div>
@@ -223,6 +236,126 @@ function ResumeCard({ resume, onEdit, onDelete, onDuplicate }) {
   );
 }
 
+// ─── Skill Gap Card ───────────────────────────────────────────────────────────
+
+function ScoreArc({ score }) {
+  const size = 64;
+  const r = 26;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (score / 100) * circ;
+  const color = score >= 75 ? "#22c55e" : score >= 50 ? "#f97316" : "#ef4444";
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r={r} fill="none" stroke="#f1f5f9" strokeWidth="7" />
+      <circle
+        cx="32" cy="32" r={r} fill="none"
+        stroke={color} strokeWidth="7"
+        strokeDasharray={circ} strokeDashoffset={offset}
+        strokeLinecap="round"
+        style={{ transformOrigin: "center", transform: "rotate(-90deg)", transition: "stroke-dashoffset 0.8s ease" }}
+      />
+      <text x="32" y="36" textAnchor="middle" fontSize="13" fontWeight="700" fill={color} fontFamily="inherit">
+        {score}%
+      </text>
+    </svg>
+  );
+}
+
+function SkillGapCard({ analysis, onClick }) {
+  const matched = (analysis.matched_skills || []).length;
+  const missing = (analysis.missing_skills || []).length;
+  const total = matched + missing;
+  const score = analysis.match_score ?? 0;
+  const scoreColor = score >= 75 ? "text-green-600" : score >= 50 ? "text-orange-500" : "text-red-500";
+  const scoreBg = score >= 75 ? "bg-green-50 border-green-100" : score >= 50 ? "bg-orange-50 border-orange-100" : "bg-red-50 border-red-100";
+
+  const topMissing = (analysis.missing_skills || [])
+    .filter(s => (typeof s === "object" ? s.priority === "high" : true))
+    .slice(0, 3);
+
+  return (
+    <div
+      onClick={onClick}
+      className="group relative bg-white border border-gray-200 rounded-2xl p-5 hover:border-orange-300 hover:shadow-md transition-all duration-200 cursor-pointer overflow-hidden"
+    >
+      {/* Subtle background accent */}
+      <div className="absolute inset-0 bg-gradient-to-br from-orange-50/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+
+      {/* Header row */}
+      <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <Briefcase className="h-3.5 w-3.5 text-orange-400 flex-shrink-0" />
+            <span className="text-xs text-orange-500 font-semibold uppercase tracking-wide truncate">
+              {analysis.job_title || "Untitled Role"}
+            </span>
+          </div>
+          <p className="text-sm text-gray-400 flex items-center gap-1">
+            <Clock className="h-3 w-3" />
+            {new Date(analysis.created_at).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+          </p>
+        </div>
+        <ScoreArc score={score} />
+      </div>
+
+      {/* Candidate role pill */}
+      {analysis.candidate_role && (
+        <div className="mb-3">
+          <span className="inline-flex items-center gap-1.5 text-xs bg-gray-100 text-gray-600 px-2.5 py-1 rounded-full font-medium">
+            {analysis.candidate_role}
+          </span>
+        </div>
+      )}
+
+      {/* Skill counts */}
+      <div className="flex gap-3 mb-4">
+        <div className="flex items-center gap-1.5 text-xs text-green-600 bg-green-50 px-2.5 py-1.5 rounded-lg border border-green-100 font-medium">
+          <CheckCircle2 className="h-3.5 w-3.5" />
+          {matched} matched
+        </div>
+        <div className="flex items-center gap-1.5 text-xs text-red-500 bg-red-50 px-2.5 py-1.5 rounded-lg border border-red-100 font-medium">
+          <XCircle className="h-3.5 w-3.5" />
+          {missing} to learn
+        </div>
+      </div>
+
+      {/* Top missing skills */}
+      {topMissing.length > 0 && (
+        <div className="mb-4">
+          <p className="text-xs text-gray-400 font-medium mb-2 flex items-center gap-1">
+            <Zap className="h-3 w-3 text-orange-400" /> Priority gaps
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {topMissing.map((s, i) => (
+              <span
+                key={i}
+                className="text-xs bg-red-50 text-red-600 border border-red-100 px-2 py-0.5 rounded-full font-medium"
+              >
+                {typeof s === "string" ? s : s.skill}
+              </span>
+            ))}
+            {missing > 3 && (
+              <span className="text-xs text-gray-400 px-2 py-0.5">+{missing - 3} more</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Overall assessment snippet */}
+      {analysis.overall_assessment && (
+        <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed border-t border-gray-100 pt-3">
+          {analysis.overall_assessment}
+        </p>
+      )}
+
+      {/* View detail caret */}
+      <div className="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
+        <ChevronRight className="h-4 w-4 text-orange-400" />
+      </div>
+    </div>
+  );
+}
+
 // ─── Stat Card ────────────────────────────────────────────────────────────────
 
 function StatCard({ label, value, Icon, iconBg, iconColor }) {
@@ -245,10 +378,17 @@ export default function Dashboard() {
   const [resumes, setResumes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [skillGapAnalyses, setSkillGapAnalyses] = useState([]);
+  const [loadingAnalyses, setLoadingAnalyses] = useState(true);
   const { user } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => { fetchResumes(); }, []);
+  useEffect(() => {
+    loadSkillGapAnalyses()
+      .then(data => setSkillGapAnalyses(data || []))
+      .finally(() => setLoadingAnalyses(false));
+  }, []);
 
   const fetchResumes = async () => {
     setLoading(true);
@@ -256,7 +396,7 @@ export default function Dashboard() {
     if (!u) { setLoading(false); return; }
     const { data, error } = await supabase
       .from("resumes")
-      .select("id, title, updated_at, content")
+      .select("id, title, full_name, role, email, template_id, accent_color, profile_photo, updated_at, created_at, content")
       .eq("user_id", u.id)
       .order("updated_at", { ascending: false });
     if (!error) setResumes(data || []);
@@ -280,10 +420,26 @@ export default function Dashboard() {
 
   const handleDuplicate = async (resume) => {
     const { data: { user: u } } = await supabase.auth.getUser();
+    if (!u) return;
     const { data, error } = await supabase
       .from("resumes")
-      .insert({ user_id: u.id, title: `${resume.title || "Untitled"} (Copy)`, content: resume.content, updated_at: new Date().toISOString() })
-      .select().single();
+      .insert({
+        user_id:          u.id,
+        title:            `${resume.title || "Untitled"} (Copy)`,
+        full_name:        resume.full_name,
+        role:             resume.role,
+        email:            resume.email,
+        template_id:      resume.template_id,
+        accent_color:     resume.accent_color,
+        step_order:       resume.step_order,
+        section_titles:   resume.section_titles,
+        hide_skill_level: resume.hide_skill_level,
+        profile_photo:    resume.profile_photo,
+        content:          resume.content,
+        updated_at:       new Date().toISOString(),
+      })
+      .select()
+      .single();
     if (!error && data) setResumes(prev => [data, ...prev]);
   };
 
@@ -302,11 +458,12 @@ export default function Dashboard() {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const avgCompleteness = resumes.length > 0
-    ? Math.round(resumes.reduce((s, r) => s + completeness(r.content), 0) / resumes.length)
+    ? Math.round(resumes.reduce((s, r) => s + completeness(r), 0) / resumes.length)
     : 0;
   const filtered = resumes.filter(r =>
     (r.title || "").toLowerCase().includes(search.toLowerCase()) ||
-    (r.content?.role || "").toLowerCase().includes(search.toLowerCase())
+    (r.role   || "").toLowerCase().includes(search.toLowerCase()) ||
+    (r.full_name || "").toLowerCase().includes(search.toLowerCase())
   );
 
   if (loading) {
@@ -334,7 +491,7 @@ export default function Dashboard() {
               className="flex items-center gap-2 text-2xl font-bold text-orange-500 flex-shrink-0 hover:text-orange-600 transition-colors mr-2"
             >
               
-              AI Resume Builder
+              SkillSync AI
             </button>
 
             {/* Search — center */}
@@ -355,6 +512,13 @@ export default function Dashboard() {
                 className="text-sm text-gray-600 hover:text-gray-900 hidden sm:block transition-colors"
               >
                 History
+              </button>
+              <button
+                onClick={() => navigate("/skill-gap")}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-orange-200 hover:bg-orange-50 text-orange-600 text-sm font-semibold transition-colors"
+              >
+                <Target className="h-4 w-4" />
+                Skill Gap
               </button>
               <button
                 onClick={() => navigate("/resume/new")}
@@ -472,6 +636,86 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+
+        {/* ── SKILL GAP ANALYSES ── */}
+        <div className="mt-10">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="text-base font-semibold text-lg text-gray-900">Skill Gap Analyses</h2>
+              <p className="text-sm text-gray-400 mt-0.5">
+                {skillGapAnalyses.length > 0
+                  ? `${skillGapAnalyses.length} analysis${skillGapAnalyses.length !== 1 ? "es" : ""} saved`
+                  : "Run an analysis to see results here"}
+              </p>
+            </div>
+            <button
+              onClick={() => navigate("/skill-gap")}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors"
+            >
+              <Target className="h-4 w-4" />
+              New Analysis
+            </button>
+          </div>
+
+          {/* Loading skeleton */}
+          {loadingAnalyses && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="bg-white border border-gray-200 rounded-2xl p-5 animate-pulse">
+                  <div className="flex justify-between mb-4">
+                    <div className="space-y-2 flex-1">
+                      <div className="h-3 bg-gray-100 rounded-full w-3/4" />
+                      <div className="h-3 bg-gray-100 rounded-full w-1/2" />
+                    </div>
+                    <div className="w-16 h-16 bg-gray-100 rounded-full" />
+                  </div>
+                  <div className="flex gap-2 mb-3">
+                    <div className="h-7 bg-gray-100 rounded-lg w-24" />
+                    <div className="h-7 bg-gray-100 rounded-lg w-24" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="h-3 bg-gray-100 rounded-full w-full" />
+                    <div className="h-3 bg-gray-100 rounded-full w-5/6" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Empty state */}
+          {!loadingAnalyses && skillGapAnalyses.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-16 text-center rounded-2xl border-2 border-dashed border-gray-200 bg-white">
+              <div className="w-16 h-16 rounded-2xl bg-orange-50 flex items-center justify-center mb-4">
+                <Target className="h-8 w-8 text-orange-400" />
+              </div>
+              <h3 className="text-base font-semibold text-gray-900 mb-1">No analyses yet</h3>
+              <p className="text-sm text-gray-500 mb-5 max-w-xs">
+                Upload your resume and paste a job description to discover your skill gaps instantly.
+              </p>
+              <button
+                onClick={() => navigate("/skill-gap")}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition-colors"
+              >
+                <Sparkles className="h-4 w-4" />
+                Run Your First Analysis
+              </button>
+            </div>
+          )}
+
+          {/* Analysis cards grid */}
+          {!loadingAnalyses && skillGapAnalyses.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {skillGapAnalyses.map(analysis => (
+                <SkillGapCard
+                  key={analysis.id}
+                  analysis={analysis}
+                  onClick={() => navigate(`/skill-gap/${analysis.id}`)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
       </div>
     </div>
   );

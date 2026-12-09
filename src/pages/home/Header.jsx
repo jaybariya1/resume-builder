@@ -42,7 +42,7 @@ export default function Header() {
           {/* Logo */}
           <div className="flex-shrink-0">
             <span className="text-xl font-bold bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent">
-              AI Resume Builder
+              SkillSync AI
             </span>
           </div>
 

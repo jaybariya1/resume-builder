@@ -6,6 +6,8 @@ import Home from "./index.jsx";
 import Auth from "./auth/Auth.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import CreateResume from "./pages/CreateResume.jsx";
+import SkillGapAnalyzer from "./pages/SkillGapAnalyzer.jsx";
+import SkillGapDetail from "./pages/SkillGapDetail.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 import "./index.css";
@@ -22,6 +24,8 @@ const router = createBrowserRouter([
           { path: "dashboard", element: <Dashboard /> },
           { path: "resume/new", element: <CreateResume mode="create" /> },
           { path: "resume/:id", element: <CreateResume mode="edit" /> },
+          { path: "skill-gap", element: <SkillGapAnalyzer /> },
+          { path: "skill-gap/:id", element: <SkillGapDetail /> },
         ],
       },
     ],

@@ -44,7 +44,7 @@ function Footer() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
             <div className="lg:col-span-1">
               <div className="flex items-center">
-                <span className="text-xl font-semibold text-primary">AI ResumeBuilder</span>
+                <span className="text-xl font-semibold text-primary">SkillSync AI</span>
               </div>
               <p className="mt-4 text-sm text-muted-foreground max-w-xs">
                 Transform your career story with AI-powered resume building that gets results.
@@ -124,7 +124,7 @@ function Footer() {
         
         <div className="py-8 flex flex-col md:flex-row justify-between items-center">
           <p className="text-sm text-muted-foreground">
-            © 2025 AI ResumeBuilder. All rights reserved.
+            © 2026 SkillSync AI. All rights reserved.
           </p>
           <p className="text-sm text-muted-foreground mt-4 md:mt-0">
             Made with ❤️ for job seekers everywhere

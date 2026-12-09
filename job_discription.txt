@@ -1,0 +1,63 @@
+Location: Vadodara
+Type: Full-time / Internship
+Duration (for interns): Minimum 3 months
+Stipend/CTC: Based on experience and role
+About Gururo
+Gururo is an industry leader in practical, career-transforming education
+With a mission to empower professionals and students through real-world skills, we specialize in project management, leadership development, and emerging technologies
+Join our fast-paced, mission-driven team and help build scalable, intelligent platforms that impact thousands globally
+
+Who Can Apply
+Interns: Passionate learners currently pursuing or recently completed a degree in Computer Science or related fields
+
+Freshers: 01 years of experience with project/internship exposure to full stack development
+
+Experienced Developers: 1+ years of professional experience in full stack development with a proven portfolio
+
+Key Responsibilities
+Develop, test, and maintain responsive front-end applications using React
+js, Next
+js, or Vue
+js
+Build and maintain RESTful APIs using Node
+js, Express
+js, or Python (Django/Flask)
+Work with relational or NoSQL databases like MongoDB, MySQL, or PostgreSQL
+Collaborate with the design, product, and marketing teams to roll out scalable features
+Optimize applications for performance, scalability, and usability
+Integrate 3rd-party tools and APIs (e
+g
+, payment gateways, analytics, email systems)
+Participate in code reviews, testing, and deployment cycles
+Write clean, maintainable code and follow best practices (Git, CI/CD, testing)
+?? Must-Have Skills
+Proficient in HTML, CSS, JavaScript
+Strong understanding of React
+js, Node
+js, or equivalent frameworks
+Familiarity with Git, REST APIs, and basic DevOps
+Experience with any database (MongoDB, MySQL, PostgreSQL, etc
+)
+Understanding of web security and performance best practices
+A strong problem-solving mindset
+???? Good to Have (Optional)
+Experience with WordPress, Shopify, or LMS platforms
+Knowledge of TypeScript, Next
+js, or GraphQL
+Hands-on with cloud platforms like AWS, Firebase, or DigitalOcean
+Experience with Agile/Scrum development
+???What Youll Gain
+Opportunity to work with an experienced team on real-world EdTech products
+Certificate of Internship/Experience & Letter of Recommendation (for interns)
+Fast growth opportunities and leadership responsibilities for strong performers
+Flexible work hours and performance-based benefits
+Exposure to full product lifecycle from ideation to deployment
+Role: Search Engineer
+Industry Type: Education / Training
+Department: Engineering - Software & QA
+Employment Type: Full Time, Permanent
+Role Category: Software Development
+Education
+UG: Any Graduate
+PG: Any Postgraduate
+Key Skills :- react.js, node, css, fullstack development, devops, mysql, javascript
