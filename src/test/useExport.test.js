@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { htmlToText, buildTxtContent } from "../hooks/useExport";
+import { Packer } from "docx";
+import { htmlToText, buildTxtContent, buildDocxDocument } from "../hooks/useExport";
 
 describe("useExport helpers", () => {
   it("htmlToText converts HTML lists, breaks, and entities to readable plain text", () => {
@@ -44,5 +45,60 @@ describe("useExport helpers", () => {
     expect(txt).toContain("• Shipped features");
     expect(txt).toContain("B.S. CS  ·  UT Austin  ·  2020");
     expect(txt).toContain("React, Node.js");
+  });
+
+  it("buildDocxDocument generates a valid DOCX archive with resume sections", async () => {
+    const doc = await buildDocxDocument({
+      firstName: "Jane",
+      lastName: "Doe",
+      role: "Software Engineer",
+      email: "jane@example.com",
+      phone: "555-0199",
+      location: "Austin, TX",
+      summary: "<p>Built scalable web applications.</p>",
+      experience: [
+        {
+          title: "Backend Engineer",
+          company: "Acme Corp",
+          location: "Remote",
+          startDate: "2021-05",
+          current: true,
+          description: "<ul><li>Designed REST APIs</li><li>Reduced query latency</li></ul>",
+        },
+      ],
+      education: [
+        {
+          degree: "B.S. Computer Science",
+          school: "State University",
+          graduationDate: "2021",
+          gpa: "3.9",
+        },
+      ],
+      skills: [{ name: "TypeScript" }, { name: "PostgreSQL" }],
+      certifications: [{ name: "AWS Developer", issuer: "AWS", date: "2024" }],
+      volunteer: [{ role: "Mentor", organization: "Code Club", startDate: "2023", description: "Mentored students" }],
+      awards: [{ title: "Hackathon Winner", issuer: "DevConf", date: "2023" }],
+      sectionTitles: { 1: "Executive Summary" },
+    });
+
+    const buffer = await Packer.toBuffer(doc);
+    expect(buffer).toBeTruthy();
+    expect(buffer.byteLength).toBeGreaterThan(1000);
+    // DOCX files are ZIP archives starting with "PK" (0x50, 0x4b)
+    expect(buffer[0]).toBe(0x50);
+    expect(buffer[1]).toBe(0x4b);
+
+    // Verify expected OOXML structure entries exist in the generated archive
+    const rawArchive = new TextDecoder("latin1").decode(buffer);
+    expect(rawArchive).toContain("word/document.xml");
+    expect(rawArchive).toContain("[Content_Types].xml");
+  });
+
+  it("buildDocxDocument handles minimal empty resume data gracefully", async () => {
+    const doc = await buildDocxDocument({});
+    const buffer = await Packer.toBuffer(doc);
+
+    expect(buffer[0]).toBe(0x50);
+    expect(buffer[1]).toBe(0x4b);
   });
 });

@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
 
 /* ── Icon helpers (inline SVGs to avoid lucide import issues at scale) ─── */
 const IconSummary = () => (
@@ -143,7 +144,7 @@ const Template6 = ({ data, accentColor = "#d4a017" }) => {
           <Divider />
           <div
             className="text-[0.9167em] leading-[1.6] text-gray-700 preview"
-            dangerouslySetInnerHTML={{ __html: summary }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
           />
         </section>
       )}
@@ -187,7 +188,7 @@ const Template6 = ({ data, accentColor = "#d4a017" }) => {
                   {exp.description && (
                     <div
                       className="mt-1 text-[0.9167em] leading-[1.55] text-gray-700 preview"
-                      dangerouslySetInnerHTML={{ __html: exp.description }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }}
                     />
                   )}
                 </div>
@@ -299,7 +300,7 @@ const Template6 = ({ data, accentColor = "#d4a017" }) => {
                   {proj.description && (
                     <div
                       className="mt-1 text-[0.9167em] text-gray-700 preview"
-                      dangerouslySetInnerHTML={{ __html: proj.description }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(proj.description) }}
                     />
                   )}
                 </div>

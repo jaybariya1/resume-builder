@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import { useEffect, useState } from "react";
 import { Bold, Italic, Underline, List, Link, Undo, Redo } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 
 function RichTextEditor({ value, onChange }) {
   const editorRef = useRef(null);
@@ -55,8 +56,9 @@ function RichTextEditor({ value, onChange }) {
     if (!editorRef.current) return;
 
     // Load content only when value comes from outside
-    if (!isInitialized.current || editorRef.current.innerHTML !== value) {
-      editorRef.current.innerHTML = value || "";
+    const safeValue = sanitizeHtml(value || "");
+    if (!isInitialized.current || editorRef.current.innerHTML !== safeValue) {
+      editorRef.current.innerHTML = safeValue;
       isInitialized.current = true;
     }
   }, [value]);

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Sparkles, RefreshCw, Wand2, X, ChevronRight, Check, Lightbulb } from "lucide-react";
 import { Button } from "../ui/button";
+import { sanitizeHtml } from "../../lib/sanitizeHtml";
 
 /**
  * AIAssistModal
@@ -212,7 +213,7 @@ export default function AIAssistModal({
               <label className="text-xs font-semibold text-stone-600 uppercase tracking-wide">Generated {contextLabel}</label>
               <div
                 className="text-sm text-stone-700 leading-relaxed bg-[#fff7ed] border border-[#fde3c8] rounded-xl px-4 py-3 max-h-52 overflow-y-auto preview"
-                dangerouslySetInnerHTML={{ __html: result }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(result) }}
               />
             </div>
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { Phone, Mail, MapPin } from "lucide-react";
+import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
 
 const Template1 = ({ data }) => {
   const {
@@ -111,7 +112,7 @@ const Template1 = ({ data }) => {
             <SectionTitle>{sectionTitles[1] || "About Me"}</SectionTitle>
             <div
               className="text-[0.9583em] leading-[1.7] text-black preview"
-              dangerouslySetInnerHTML={{ __html: summary }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
             />
           </section>
         )}
@@ -132,7 +133,7 @@ const Template1 = ({ data }) => {
                     {edu.description && (
                       <div
                         className="mt-1 text-[0.9583em] leading-[1.65] text-black preview"
-                        dangerouslySetInnerHTML={{ __html: edu.description }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(edu.description) }}
                       />
                     )}
                   </div>
@@ -163,7 +164,7 @@ const Template1 = ({ data }) => {
                     {exp.description && (
                       <div
                         className="mt-1 text-[0.9583em] leading-[1.65] text-black preview"
-                        dangerouslySetInnerHTML={{ __html: exp.description }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }}
                       />
                     )}
                   </div>
@@ -199,7 +200,7 @@ const Template1 = ({ data }) => {
                     {proj.description && (
                       <div
                         className="mt-1 text-[0.9583em] leading-[1.65] text-black preview"
-                        dangerouslySetInnerHTML={{ __html: proj.description }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(proj.description) }}
                       />
                     )}
                   </div>

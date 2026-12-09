@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
 
 const createStyles = (fontFamily) => ({
   page: {
@@ -163,7 +164,7 @@ const Template5 = ({ data }) => {
     return (
       <div
         style={styles.plainText}
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
       />
     );
   };

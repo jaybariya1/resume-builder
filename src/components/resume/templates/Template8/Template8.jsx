@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
 
 const Template8 = ({ data, accentColor = "#1a1a1a" }) => {
   const {
@@ -216,7 +217,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a" }) => {
                     {exp.description && (
                       <div
                         className="mt-1.5 text-[0.9167em] text-gray-700 leading-[1.55] preview"
-                        dangerouslySetInnerHTML={{ __html: exp.description }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }}
                       />
                     )}
                   </div>
@@ -247,7 +248,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a" }) => {
                     {edu.description && (
                       <div
                         className="mt-1 text-[0.9167em] text-gray-700 preview"
-                        dangerouslySetInnerHTML={{ __html: edu.description }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(edu.description) }}
                       />
                     )}
                   </div>
@@ -262,7 +263,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a" }) => {
           <MainSection title={sectionTitles[1] || "Summary"}>
             <div
               className="text-[0.9167em] text-gray-700 leading-[1.6] preview"
-              dangerouslySetInnerHTML={{ __html: summary }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
             />
           </MainSection>
         )}
@@ -284,7 +285,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a" }) => {
                     {proj.description && (
                       <div
                         className="mt-1 text-[0.9167em] text-gray-700 preview"
-                        dangerouslySetInnerHTML={{ __html: proj.description }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(proj.description) }}
                       />
                     )}
                   </div>

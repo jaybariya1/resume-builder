@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
 
 const Template2 = ({ data, accentColor = "#f97316" }) => {
   const {
@@ -167,7 +168,7 @@ const Template2 = ({ data, accentColor = "#f97316" }) => {
             </h2>
             <div
               className="text-gray-700 preview leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: summary }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
             />
           </section>
         )}
@@ -198,7 +199,7 @@ const Template2 = ({ data, accentColor = "#f97316" }) => {
                   {exp.description && (
                     <div
                       className="preview mt-1 text-gray-600 text-[1.0em]"
-                      dangerouslySetInnerHTML={{ __html: exp.description }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }}
                     />
                   )}
                 </div>
@@ -233,7 +234,7 @@ const Template2 = ({ data, accentColor = "#f97316" }) => {
                   {proj.description && (
                     <div
                       className="preview mt-1 text-gray-600 text-[1.0em]"
-                      dangerouslySetInnerHTML={{ __html: proj.description }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(proj.description) }}
                     />
                   )}
                 </div>

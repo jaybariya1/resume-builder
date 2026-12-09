@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
 
 const Template3 = ({ data, accentColor = "#7c3aed" }) => {
   const {
@@ -89,7 +90,7 @@ const Template3 = ({ data, accentColor = "#7c3aed" }) => {
           <SectionTitle><div className="text-[1.25em]">{sectionTitles[1] || "Profile"}</div></SectionTitle>
           <div
             className="text-gray-700 preview leading-relaxed"
-            dangerouslySetInnerHTML={{ __html: summary }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
           />
         </>
       )}
@@ -119,7 +120,7 @@ const Template3 = ({ data, accentColor = "#7c3aed" }) => {
                 {exp.description && (
                   <div
                     className="preview mt-2 text-gray-700 text-[1.0em]"
-                    dangerouslySetInnerHTML={{ __html: exp.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }}
                   />
                 )}
               </div>
@@ -155,7 +156,7 @@ const Template3 = ({ data, accentColor = "#7c3aed" }) => {
                 {edu.description && (
                   <div
                     className="preview mt-1 text-gray-700 text-[1.0em]"
-                    dangerouslySetInnerHTML={{ __html: edu.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(edu.description) }}
                   />
                 )}
               </div>
@@ -183,7 +184,7 @@ const Template3 = ({ data, accentColor = "#7c3aed" }) => {
                 {proj.description && (
                   <div
                     className="preview mt-1 text-gray-700 text-[1.0em]"
-                    dangerouslySetInnerHTML={{ __html: proj.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(proj.description) }}
                   />
                 )}
               </div>

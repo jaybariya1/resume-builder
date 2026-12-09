@@ -217,11 +217,10 @@ function exportTXT(data, title) {
 // ─── DOCX ─────────────────────────────────────────────────────────────────────
 // Built with the `docx` library (https://docx.js.org).
 // We dynamically import it so it doesn't bloat the initial bundle.
-async function exportDOCX(data, title) {
+export async function buildDocxDocument(data) {
   const {
-    Document, Packer, Paragraph, TextRun, HeadingLevel,
-    AlignmentType, BorderStyle, UnderlineType,
-    Table, TableRow, TableCell, WidthType, VerticalAlign,
+    Document, Paragraph, TextRun, HeadingLevel,
+    AlignmentType, BorderStyle,
   } = await import("docx");
 
   const {
@@ -467,6 +466,12 @@ async function exportDOCX(data, title) {
     sections: [{ properties: { page: { margin: { top: 720, right: 720, bottom: 720, left: 720 } } }, children }],
   });
 
+  return doc;
+}
+
+async function exportDOCX(data, title) {
+  const { Packer } = await import("docx");
+  const doc = await buildDocxDocument(data);
   const blob = await Packer.toBlob(doc);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

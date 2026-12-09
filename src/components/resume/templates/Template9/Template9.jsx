@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
 
 const Template9 = ({ data, accentColor = "#000000" }) => {
   const {
@@ -132,7 +133,7 @@ const Template9 = ({ data, accentColor = "#000000" }) => {
           <div
             className="text-[0.9583em] leading-[1.6] text-black preview"
             style={{ textAlign: "justify" }}
-            dangerouslySetInnerHTML={{ __html: summary }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
           />
         </section>
       )}
@@ -161,7 +162,7 @@ const Template9 = ({ data, accentColor = "#000000" }) => {
                 {exp.description && (
                   <div
                     className="mt-1 text-[0.9167em] text-black leading-[1.5] preview"
-                    dangerouslySetInnerHTML={{ __html: exp.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }}
                   />
                 )}
               </TwoColRow>
@@ -192,7 +193,7 @@ const Template9 = ({ data, accentColor = "#000000" }) => {
                 {edu.description && (
                   <div
                     className="mt-1 text-[0.9167em] text-black preview"
-                    dangerouslySetInnerHTML={{ __html: edu.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(edu.description) }}
                   />
                 )}
               </TwoColRow>
@@ -282,7 +283,7 @@ const Template9 = ({ data, accentColor = "#000000" }) => {
                 {proj.description && (
                   <div
                     className="mt-1 text-[0.9167em] text-black preview"
-                    dangerouslySetInnerHTML={{ __html: proj.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(proj.description) }}
                   />
                 )}
               </TwoColRow>
