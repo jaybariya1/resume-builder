@@ -155,7 +155,7 @@ function SectionTitleEditor({
         </span>
       ) : (
         <>
-          <span className="font-semibold truncate text-lg pb-0.5" s>{title}</span>
+          <span className="font-semibold truncate text-lg pb-0.5">{title}</span>
           {!isModified && (
             <button
               onClick={() => setEditing(true)}
