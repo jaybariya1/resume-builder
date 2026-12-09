@@ -1,5 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
+import { normalizeResumeData } from "../../../../lib/resumeSchema";
 
 /* ── Icon helpers (inline SVGs to avoid lucide import issues at scale) ─── */
 const IconSummary = () => (
@@ -35,32 +36,26 @@ const IconCert = () => (
 
 const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
   const {
-    firstName = "",
-    lastName = "",
-    email = "",
-    phone = "",
-    location = "",
-    city = "",
-    country = "",
-    summary = "",
-    role = "",
-    linkedin = "",
-    github = "",
-    portfolio = "",
-    website = "",
-    experience = [],
-    education = [],
-    skills = [],
-    project = [],
-    certifications = [],
-    languages = [],
-    hideSkillLevel = false,
+    firstName,
+    lastName,
+    email,
+    phone,
+    fullLocation,
+    summary,
+    role,
+    linkedin,
+    experience,
+    education,
+    skills,
+    project,
+    certifications,
+    languages,
+    volunteer,
+    awards,
     fontFamily,
     fontSize,
-    sectionTitles = {},
-  } = data;
-
-  const fullLocation = location || [city, country].filter(Boolean).join(", ");
+    sectionTitles,
+  } = normalizeResumeData(data);
 
   const SectionHeader = ({ icon: Icon, children }) => (
     <div className="flex items-center gap-2 mb-1" style={{ color: accentColor }}>
@@ -250,15 +245,15 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
       )}
 
       {/* ── LANGUAGES ── */}
-      {languages.filter(l => l.name).length > 0 && (
+      {languages.filter((l) => l.name).length > 0 && (
         <section className="mb-5">
           <SectionHeader icon={IconLang}>{sectionTitles[6] || "Languages"}</SectionHeader>
           <Divider />
           <div className="flex flex-wrap gap-x-8 gap-y-1 text-[0.9167em] text-gray-700">
-            {languages.map((lang, i) => (
-              <span key={i}>
+            {languages.filter((l) => l.name).map((lang, i) => (
+              <span key={lang.id || i}>
                 <span className="font-bold">{lang.name}</span>
-                {lang.level && <span className="text-gray-500"> — {lang.level}</span>}
+                {lang.proficiency && <span className="text-gray-500"> — {lang.proficiency}</span>}
               </span>
             ))}
           </div>
@@ -293,6 +288,9 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
                 <div key={proj.id}>
                   <p className="text-[1em] font-bold text-black">
                     {proj.title}
+                    {proj.tech && (
+                      <span className="font-normal italic text-[0.8333em] ml-2 text-gray-500">({proj.tech})</span>
+                    )}
                     {proj.url && (
                       <span className="font-normal text-[0.8333em] ml-2 text-gray-400">{proj.url}</span>
                     )}
@@ -306,6 +304,61 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
                 </div>
               );
             })}
+          </div>
+        </section>
+      )}
+      {/* ── VOLUNTEER ── */}
+      {volunteer.filter((v) => v.role || v.organization).length > 0 && (
+        <section className="mb-5">
+          <SectionHeader icon={IconExp}>{sectionTitles[9] || "Volunteer"}</SectionHeader>
+          <Divider />
+          <div className="space-y-3">
+            {volunteer.filter((v) => v.role || v.organization).map((vol) => (
+              <div key={vol.id}>
+                <div className="flex justify-between items-start">
+                  <p className="text-[1em] font-bold text-black">
+                    {vol.role}
+                    {vol.organization && <span className="font-normal italic text-gray-600">, {vol.organization}</span>}
+                  </p>
+                  <span className="text-[0.875em] font-semibold" style={{ color: accentColor }}>
+                    {[vol.startDate, vol.endDate].filter(Boolean).join(" – ")}
+                  </span>
+                </div>
+                {vol.description && (
+                  <div
+                    className="mt-1 text-[0.9167em] text-gray-700 preview"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(vol.description) }}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── AWARDS ── */}
+      {awards.filter((a) => a.title).length > 0 && (
+        <section className="mb-5">
+          <SectionHeader icon={IconCert}>{sectionTitles[8] || "Awards"}</SectionHeader>
+          <Divider />
+          <div className="space-y-2">
+            {awards.filter((a) => a.title).map((award) => (
+              <div key={award.id}>
+                <div className="flex justify-between items-baseline">
+                  <p className="text-[0.9583em] font-bold text-black">
+                    {award.title}
+                    {award.issuer && <span className="font-normal italic text-gray-600"> — {award.issuer}</span>}
+                  </p>
+                  {award.date && <span className="text-[0.8333em] font-semibold" style={{ color: accentColor }}>{award.date}</span>}
+                </div>
+                {award.description && (
+                  <div
+                    className="mt-0.5 text-[0.9167em] text-gray-700 preview"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(award.description) }}
+                  />
+                )}
+              </div>
+            ))}
           </div>
         </section>
       )}

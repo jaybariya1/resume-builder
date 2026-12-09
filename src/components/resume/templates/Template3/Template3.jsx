@@ -1,5 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
+import { normalizeResumeData } from "../../../../lib/resumeSchema";
 
 const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
   const {
@@ -7,23 +8,27 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
     lastName,
     email,
     phone,
-    location,
+    fullLocation: location,
     summary,
     role,
     linkedin,
     github,
     portfolio,
     website,
-    experience = [],
-    education = [],
-    skills = [],
-    project = [],
-    hideSkillLevel = false,
+    experience,
+    education,
+    skills,
+    project,
+    certifications,
+    languages,
+    volunteer,
+    awards,
+    hideSkillLevel,
     fontFamily,
     fontSize,
-    sectionTitles = {},
-    profilePhoto = "",
-  } = data;
+    sectionTitles,
+    profilePhoto,
+  } = normalizeResumeData(data);
 
   const SectionTitle = ({ children }) => (
     <h2
@@ -175,6 +180,9 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
               <div key={proj.id} className="mb-4">
                 <p className="font-bold text-[1.0833em]" style={{ color: "#1e1b4b" }}>
                   {proj.title}
+                  {proj.tech && (
+                    <span className="text-[0.8333em] font-normal italic ml-2 text-gray-500">({proj.tech})</span>
+                  )}
                   {proj.url && (
                     <span className="text-[0.8333em] font-normal italic ml-2 text-gray-500">
                       {proj.url}
@@ -217,6 +225,90 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
                 </div>
               );
             })}
+          </div>
+        </>
+      )}
+      {/* CERTIFICATIONS */}
+      {certifications.filter((c) => c.name).length > 0 && (
+        <>
+          <SectionTitle><div className="text-[1.25em]">{sectionTitles[7] || "Certifications"}</div></SectionTitle>
+          <div className="space-y-1.5">
+            {certifications.filter((c) => c.name).map((cert) => (
+              <div key={cert.id} className="flex justify-between items-baseline">
+                <span className="font-bold text-[1.0em]" style={{ color: "#1e1b4b" }}>
+                  {cert.name}
+                  {cert.issuer && <span className="font-normal italic text-gray-600"> — {cert.issuer}</span>}
+                </span>
+                {cert.date && <span className="text-[0.875em] text-gray-400">{cert.date}</span>}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* LANGUAGES */}
+      {languages.filter((l) => l.name).length > 0 && (
+        <>
+          <SectionTitle><div className="text-[1.25em]">{sectionTitles[6] || "Languages"}</div></SectionTitle>
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-gray-700">
+            {languages.filter((l) => l.name).map((lang) => (
+              <span key={lang.id}>
+                <span className="font-bold" style={{ color: "#1e1b4b" }}>{lang.name}</span>
+                {lang.proficiency && <span className="italic text-gray-500"> ({lang.proficiency})</span>}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* VOLUNTEER */}
+      {volunteer.filter((v) => v.role || v.organization).length > 0 && (
+        <>
+          <SectionTitle><div className="text-[1.25em]">{sectionTitles[9] || "Volunteer"}</div></SectionTitle>
+          {volunteer.filter((v) => v.role || v.organization).map((vol) => (
+            <div key={vol.id} className="mb-3">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="font-bold text-[1.05em]" style={{ color: "#1e1b4b" }}>{vol.role}</p>
+                  {vol.organization && <p className="italic text-gray-600">{vol.organization}</p>}
+                </div>
+                <span className="text-[0.875em] text-gray-400">
+                  {[vol.startDate, vol.endDate].filter(Boolean).join(" — ")}
+                </span>
+              </div>
+              {vol.description && (
+                <div
+                  className="preview mt-1 text-gray-700 text-[0.9583em]"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(vol.description) }}
+                />
+              )}
+            </div>
+          ))}
+        </>
+      )}
+
+      {/* AWARDS */}
+      {awards.filter((a) => a.title).length > 0 && (
+        <>
+          <SectionTitle><div className="text-[1.25em]">{sectionTitles[8] || "Awards"}</div></SectionTitle>
+          <div className="space-y-2">
+            {awards.filter((a) => a.title).map((award) => (
+              <div key={award.id}>
+                <div className="flex justify-between items-baseline">
+                  <span className="font-bold text-[1.0em]" style={{ color: "#1e1b4b" }}>
+                    {award.title}
+                    {award.issuer && <span className="font-normal italic text-gray-600"> — {award.issuer}</span>}
+                  </span>
+                  {award.date && <span className="text-[0.875em] text-gray-400">{award.date}</span>}
+                </div>
+                {award.description && (
+                  <div
+                    className="preview mt-0.5 text-gray-700 text-[0.9583em]"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(award.description) }}
+                  />
+                )}
+              </div>
+            ))}
           </div>
         </>
       )}

@@ -1,6 +1,7 @@
 import React, { useContext } from "react";
 import { TEMPLATES } from './templates';
 import { ResumeInfoContext } from "../../context/ResumeInfoContext";
+import { normalizeResumeData } from "../../lib/resumeSchema";
 
 /**
  * ResumePreview
@@ -16,14 +17,14 @@ import { ResumeInfoContext } from "../../context/ResumeInfoContext";
 const ResumePreview = ({ selectedId, accentColor, data, scale, isExportTarget = false }) => {
   const ctx = useContext(ResumeInfoContext);
 
-  // Resolve data: prop wins over context
-  const resolvedData = data ?? ctx?.resumeData ?? {};
+  // Resolve and normalize data: prop wins over context
+  const resolvedData = normalizeResumeData(data ?? ctx?.resumeData ?? {});
 
   // Resolve template: prop wins; fall back to what's stored inside the data
   const resolvedTemplateId = selectedId || resolvedData.templateId || "modern";
 
   // Resolve accent: prop wins; fall back to what's stored inside the data
-  const resolvedAccent = accentColor || resolvedData.accent;
+  const resolvedAccent = accentColor || resolvedData.accentColor || resolvedData.accent;
 
   const SelectedTemplate = TEMPLATES[resolvedTemplateId]?.component;
 

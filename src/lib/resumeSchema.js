@@ -1,0 +1,203 @@
+/**
+ * Canonical Resume Data Schema & Backward-Compatible Normalizer.
+ *
+ * Ensures legacy Supabase rows (e.g. languages with `language`/`level`,
+ * projects with `name`/`technologies`/`link`, education with `institution`,
+ * awards with `name`/`organization`, or city/country without `location`)
+ * are normalized consistently for the editor, Templates 1-9, and TXT/DOCX/PDF exports.
+ */
+
+export function formatFullLocation({ location = "", city = "", country = "", pinCode = "" } = {}) {
+  if (typeof location === "string" && location.trim()) {
+    return location.trim();
+  }
+  const cityCountry = [city, country]
+    .map((v) => (typeof v === "string" ? v.trim() : ""))
+    .filter(Boolean)
+    .join(", ");
+  const pin = typeof pinCode === "string" ? pinCode.trim() : "";
+  if (cityCountry && pin) return `${cityCountry} ${pin}`;
+  return cityCountry || pin || "";
+}
+
+function asArray(val) {
+  return Array.isArray(val) ? val : [];
+}
+
+function asStr(val) {
+  return typeof val === "string" ? val : val == null ? "" : String(val);
+}
+
+export function normalizeSkill(item, index = 0) {
+  if (typeof item === "string") {
+    return { id: `skill-${index}`, name: item, level: 2 };
+  }
+  if (!item || typeof item !== "object") {
+    return { id: `skill-${index}`, name: "", level: 2 };
+  }
+  return {
+    ...item,
+    id: item.id ?? `skill-${index}`,
+    name: asStr(item.name),
+    level: typeof item.level === "number" ? item.level : 2,
+  };
+}
+
+export function normalizeExperience(item, index = 0) {
+  if (!item || typeof item !== "object") return null;
+  return {
+    ...item,
+    id: item.id ?? `exp-${index}`,
+    title: asStr(item.title || item.jobTitle),
+    company: asStr(item.company || item.organization),
+    location: asStr(item.location),
+    startDate: asStr(item.startDate),
+    endDate: asStr(item.endDate),
+    current: Boolean(item.current ?? item.currentlyWorking ?? false),
+    description: asStr(item.description || item.responsibilities),
+  };
+}
+
+export function normalizeEducation(item, index = 0) {
+  if (!item || typeof item !== "object") return null;
+  return {
+    ...item,
+    id: item.id ?? `edu-${index}`,
+    degree: asStr(item.degree || item.qualification),
+    school: asStr(item.school || item.institution || item.university),
+    location: asStr(item.location),
+    startDate: asStr(item.startDate),
+    graduationDate: asStr(item.graduationDate || item.endDate),
+    gpa: asStr(item.gpa),
+    description: asStr(item.description),
+  };
+}
+
+export function normalizeProject(item, index = 0) {
+  if (!item || typeof item !== "object") return null;
+  return {
+    ...item,
+    id: item.id ?? `proj-${index}`,
+    title: asStr(item.title || item.name),
+    url: asStr(item.url || item.link || item.github),
+    tech: asStr(item.tech || item.technologies),
+    organization: asStr(item.organization),
+    location: asStr(item.location),
+    startDate: asStr(item.startDate),
+    endDate: asStr(item.endDate),
+    current: Boolean(item.current ?? false),
+    description: asStr(item.description),
+  };
+}
+
+export function normalizeCertification(item, index = 0) {
+  if (!item || typeof item !== "object") return null;
+  return {
+    ...item,
+    id: item.id ?? `cert-${index}`,
+    name: asStr(item.name || item.title),
+    issuer: asStr(item.issuer || item.organization),
+    date: asStr(item.date),
+    url: asStr(item.url || item.link),
+  };
+}
+
+export function normalizeLanguage(item, index = 0) {
+  if (typeof item === "string") {
+    return { id: `lang-${index}`, name: item, proficiency: "" };
+  }
+  if (!item || typeof item !== "object") return null;
+  return {
+    ...item,
+    id: item.id ?? `lang-${index}`,
+    name: asStr(item.name || item.language),
+    proficiency: asStr(item.proficiency || item.level),
+  };
+}
+
+export function normalizeVolunteer(item, index = 0) {
+  if (!item || typeof item !== "object") return null;
+  return {
+    ...item,
+    id: item.id ?? `vol-${index}`,
+    role: asStr(item.role || item.title),
+    organization: asStr(item.organization || item.company),
+    startDate: asStr(item.startDate),
+    endDate: asStr(item.endDate),
+    description: asStr(item.description),
+  };
+}
+
+export function normalizeAward(item, index = 0) {
+  if (!item || typeof item !== "object") return null;
+  return {
+    ...item,
+    id: item.id ?? `award-${index}`,
+    title: asStr(item.title || item.name),
+    issuer: asStr(item.issuer || item.organization),
+    date: asStr(item.date),
+    description: asStr(item.description),
+  };
+}
+
+/**
+ * Normalize a resume data object (from Supabase row, editor state, or Dashboard card)
+ * into a single canonical shape without dropping unknown customization properties.
+ */
+export function normalizeResumeData(raw = {}) {
+  const src = raw && typeof raw === "object" ? raw : {};
+
+  const firstName = asStr(src.firstName);
+  const lastName = asStr(src.lastName);
+  const location = asStr(src.location);
+  const city = asStr(src.city);
+  const country = asStr(src.country);
+  const pinCode = asStr(src.pinCode);
+  const fullLocation = formatFullLocation({ location, city, country, pinCode });
+
+  const rawProjects = Array.isArray(src.project)
+    ? src.project
+    : Array.isArray(src.projects)
+      ? src.projects
+      : [];
+
+  return {
+    ...src,
+    id: src.id ?? null,
+    title: asStr(src.title),
+    firstName,
+    lastName,
+    role: asStr(src.role),
+    email: asStr(src.email),
+    phone: asStr(src.phone),
+    location,
+    city,
+    country,
+    pinCode,
+    fullLocation,
+    linkedin: asStr(src.linkedin),
+    github: asStr(src.github),
+    portfolio: asStr(src.portfolio),
+    website: asStr(src.website),
+    summary: asStr(src.summary),
+    templateId: asStr(src.templateId),
+    accentColor: src.accentColor ?? src.accent ?? null,
+    profilePhoto: asStr(src.profilePhoto),
+    hideSkillLevel: Boolean(src.hideSkillLevel ?? false),
+    stepOrder: Array.isArray(src.stepOrder) && src.stepOrder.length > 0
+      ? src.stepOrder
+      : [1, 2, 3, 4, 5],
+    sectionTitles:
+      src.sectionTitles && typeof src.sectionTitles === "object" && !Array.isArray(src.sectionTitles)
+        ? src.sectionTitles
+        : {},
+    experience: asArray(src.experience).map(normalizeExperience).filter(Boolean),
+    education: asArray(src.education).map(normalizeEducation).filter(Boolean),
+    skills: asArray(src.skills).map(normalizeSkill).filter(Boolean),
+    project: rawProjects.map(normalizeProject).filter(Boolean),
+    certifications: asArray(src.certifications).map(normalizeCertification).filter(Boolean),
+    languages: asArray(src.languages).map(normalizeLanguage).filter(Boolean),
+    volunteer: asArray(src.volunteer).map(normalizeVolunteer).filter(Boolean),
+    awards: asArray(src.awards).map(normalizeAward).filter(Boolean),
+  };
+}

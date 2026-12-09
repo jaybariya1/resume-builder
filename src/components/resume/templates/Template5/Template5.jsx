@@ -1,5 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
+import { normalizeResumeData } from "../../../../lib/resumeSchema";
 
 const createStyles = (fontFamily) => ({
   page: {
@@ -111,24 +112,29 @@ function dateRange(start, end, current) {
 const Template5 = ({ data, previewId }) => {
 
   const {
-    firstName = "",
-    lastName = "",
-    email = "",
-    phone = "",
-    location = "",
-    linkedin = "",
-    github = "",
-    portfolio = "",
-    website = "",
-    experience = [],
-    education = [],
-    skills = [],
-    project = [],
-    hideSkillLevel = false,
+    firstName,
+    lastName,
+    email,
+    phone,
+    fullLocation: location,
+    summary,
+    linkedin,
+    github,
+    portfolio,
+    website,
+    experience,
+    education,
+    skills,
+    project,
+    certifications,
+    languages,
+    volunteer,
+    awards,
+    hideSkillLevel,
     fontFamily,
     fontSize,
-    sectionTitles = {},
-  } = data;
+    sectionTitles,
+  } = normalizeResumeData(data);
 
   const styles = createStyles(fontFamily);
 
@@ -193,6 +199,12 @@ const Template5 = ({ data, previewId }) => {
 
       <hr style={styles.headerRule} />
 
+      {summary && (
+        <Section title={sectionTitles[1] || "Summary"}>
+          <Description html={summary} />
+        </Section>
+      )}
+
       {activeExperience.length > 0 && (
         <Section title={sectionTitles[2] || "Experience"}>
           {activeExperience.map(exp => {
@@ -244,7 +256,10 @@ const Template5 = ({ data, previewId }) => {
             return (
               <DateRow key={proj.id} date={range}>
                 <div style={styles.companyRow}>
-                  <span style={styles.companyName}>{proj.title}</span>
+                  <span style={styles.companyName}>
+                    {proj.title}
+                    {proj.tech && <span style={{ fontWeight: "normal", fontStyle: "italic" }}> ({proj.tech})</span>}
+                  </span>
                   {proj.organization && (
                     <span style={styles.locationText}>
                       {proj.organization}
@@ -308,6 +323,52 @@ const Template5 = ({ data, previewId }) => {
               );
             })}
           </div>
+        </Section>
+      )}
+
+      {certifications.filter((c) => c.name).length > 0 && (
+        <Section title={sectionTitles[7] || "Certifications"}>
+          {certifications.filter((c) => c.name).map((cert) => (
+            <DateRow key={cert.id} date={cert.date}>
+              <span style={styles.companyName}>{cert.name}</span>
+              {cert.issuer && <span style={styles.locationText}> — {cert.issuer}</span>}
+            </DateRow>
+          ))}
+        </Section>
+      )}
+
+      {languages.filter((l) => l.name).length > 0 && (
+        <Section title={sectionTitles[6] || "Languages"}>
+          <div style={{ paddingLeft: "102px" }}>
+            {languages
+              .filter((l) => l.name)
+              .map((l) => `${l.name}${l.proficiency ? ` (${l.proficiency})` : ""}`)
+              .join(" · ")}
+          </div>
+        </Section>
+      )}
+
+      {volunteer.filter((v) => v.role || v.organization).length > 0 && (
+        <Section title={sectionTitles[9] || "Volunteer"}>
+          {volunteer.filter((v) => v.role || v.organization).map((vol) => (
+            <DateRow key={vol.id} date={dateRange(vol.startDate, vol.endDate, false)}>
+              {vol.organization && <div style={styles.companyName}>{vol.organization}</div>}
+              {vol.role && <p style={styles.jobTitle}>{vol.role}</p>}
+              <Description html={vol.description} />
+            </DateRow>
+          ))}
+        </Section>
+      )}
+
+      {awards.filter((a) => a.title).length > 0 && (
+        <Section title={sectionTitles[8] || "Awards"}>
+          {awards.filter((a) => a.title).map((award) => (
+            <DateRow key={award.id} date={award.date}>
+              <span style={styles.companyName}>{award.title}</span>
+              {award.issuer && <span style={styles.locationText}> — {award.issuer}</span>}
+              <Description html={award.description} />
+            </DateRow>
+          ))}
         </Section>
       )}
 

@@ -1,3 +1,5 @@
+import { normalizeResumeData } from "./resumeSchema";
+
 /**
  * Pure mappers between flat client resume state and the Supabase `resumes` table schema.
  */
@@ -39,21 +41,26 @@ export function buildPayload(data, userId) {
 }
 
 export function rowToResumeData(row) {
-  return {
+  const safeRow = row && typeof row === "object" ? row : {};
+  const content = safeRow.content && typeof safeRow.content === "object" ? safeRow.content : {};
+  const fullName = typeof safeRow.full_name === "string" ? safeRow.full_name.trim() : "";
+  const [firstName = "", ...restName] = fullName ? fullName.split(" ") : [""];
+
+  return normalizeResumeData({
     // Spread section arrays and scalar content fields first
-    ...row.content,
+    ...content,
     // Overlay top-level column values (these win over anything in content)
-    id:             row.id,
-    title:          row.title || "",
-    firstName:      (row.full_name || "").split(" ")[0] || "",
-    lastName:       (row.full_name || "").split(" ").slice(1).join(" ") || "",
-    role:           row.role || "",
-    email:          row.email || "",
-    templateId:     row.template_id || "",
-    accentColor:    row.accent_color || null,
-    stepOrder:      row.step_order || [1, 2, 3, 4, 5],
-    sectionTitles:  row.section_titles || {},
-    hideSkillLevel: row.hide_skill_level ?? false,
-    profilePhoto:   row.profile_photo || "",
-  };
+    id:             safeRow.id ?? null,
+    title:          safeRow.title || "",
+    firstName:      firstName || content.firstName || "",
+    lastName:       restName.join(" ") || content.lastName || "",
+    role:           safeRow.role || "",
+    email:          safeRow.email || "",
+    templateId:     safeRow.template_id || "",
+    accentColor:    safeRow.accent_color || null,
+    stepOrder:      safeRow.step_order || [1, 2, 3, 4, 5],
+    sectionTitles:  safeRow.section_titles || {},
+    hideSkillLevel: safeRow.hide_skill_level ?? false,
+    profilePhoto:   safeRow.profile_photo || "",
+  });
 }

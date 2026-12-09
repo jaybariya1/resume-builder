@@ -1,33 +1,35 @@
 import React from "react";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
+import { normalizeResumeData } from "../../../../lib/resumeSchema";
 
 const Template1 = ({ data, previewId }) => {
   const {
-    firstName = "",
-    lastName = "",
-    email = "",
-    phone = "",
-    location = "",
-    city = "",
-    country = "",
-    summary = "",
-    role = "",
-    linkedin = "",
-    github = "",
-    portfolio = "",
-    experience = [],
-    education = [],
-    skills = [],
-    project = [],
-    hideSkillLevel = false,
+    firstName,
+    lastName,
+    email,
+    phone,
+    fullLocation,
+    summary,
+    role,
+    linkedin,
+    github,
+    portfolio,
+    website,
+    experience,
+    education,
+    skills,
+    project,
+    certifications,
+    languages,
+    volunteer,
+    awards,
     fontFamily,
     fontSize,
-    sectionTitles = {},
-  } = data;
+    sectionTitles,
+  } = normalizeResumeData(data);
 
-  const fullLocation = location || [city, country].filter(Boolean).join(", ");
-  const hasContact = phone || email || fullLocation || linkedin || github || portfolio;
+  const hasContact = phone || email || fullLocation || linkedin || github || portfolio || website;
   const hasName = firstName || lastName;
 
   // Deduplicate skills by name
@@ -193,6 +195,9 @@ const Template1 = ({ data, previewId }) => {
                     </p>
                     <p className="text-[1.0em] font-bold text-black">
                       {proj.title}
+                      {proj.tech && (
+                        <span className="text-[0.8333em] font-normal italic text-black/60 ml-2">({proj.tech})</span>
+                      )}
                       {proj.url && (
                         <span className="text-[0.8333em] font-normal text-black/50 ml-2">{proj.url}</span>
                       )}
@@ -212,13 +217,95 @@ const Template1 = ({ data, previewId }) => {
 
         {/* ── SKILLS ── */}
         {uniqueSkills.length > 0 && (
-          <section className="mb-8">
+          <section className="mb-5">
             <SectionTitle>{sectionTitles[4] || "Skills"}</SectionTitle>
             <div className="grid grid-cols-3 gap-x-4 gap-y-1.5">
               {uniqueSkills.map((skill) => (
                 <div key={skill.id} className="flex items-center gap-2">
                   <span className="w-1.5 h-1.5 rounded-full bg-black flex-shrink-0" />
                   <span className="text-[0.9583em] text-black">{skill.name}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── CERTIFICATIONS ── */}
+        {certifications.filter((c) => c.name).length > 0 && (
+          <section className="mb-5">
+            <SectionTitle>{sectionTitles[7] || "Certifications"}</SectionTitle>
+            <div className="space-y-1.5">
+              {certifications.filter((c) => c.name).map((cert) => (
+                <div key={cert.id} className="flex justify-between items-baseline text-[0.9583em]">
+                  <span className="font-bold text-black">
+                    {cert.name}
+                    {cert.issuer && <span className="font-normal text-black/70"> — {cert.issuer}</span>}
+                  </span>
+                  {cert.date && <span className="text-[0.875em] text-black/60">{cert.date}</span>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── LANGUAGES ── */}
+        {languages.filter((l) => l.name).length > 0 && (
+          <section className="mb-5">
+            <SectionTitle>{sectionTitles[6] || "Languages"}</SectionTitle>
+            <div className="flex flex-wrap gap-x-6 gap-y-1 text-[0.9583em] text-black">
+              {languages.filter((l) => l.name).map((lang) => (
+                <span key={lang.id}>
+                  <span className="font-bold">{lang.name}</span>
+                  {lang.proficiency && <span className="text-black/60"> ({lang.proficiency})</span>}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── VOLUNTEER ── */}
+        {volunteer.filter((v) => v.role || v.organization).length > 0 && (
+          <section className="mb-5">
+            <SectionTitle>{sectionTitles[9] || "Volunteer"}</SectionTitle>
+            <div className="space-y-3">
+              {volunteer.filter((v) => v.role || v.organization).map((vol) => (
+                <div key={vol.id}>
+                  <p className="text-[0.875em] text-black/60 mb-0.5 tracking-wide">
+                    {[vol.organization, [vol.startDate, vol.endDate].filter(Boolean).join(" - ")].filter(Boolean).join(" | ")}
+                  </p>
+                  <p className="text-[1.0em] font-bold text-black">{vol.role}</p>
+                  {vol.description && (
+                    <div
+                      className="mt-1 text-[0.9583em] leading-[1.65] text-black preview"
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(vol.description) }}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── AWARDS ── */}
+        {awards.filter((a) => a.title).length > 0 && (
+          <section className="mb-8">
+            <SectionTitle>{sectionTitles[8] || "Awards"}</SectionTitle>
+            <div className="space-y-2">
+              {awards.filter((a) => a.title).map((award) => (
+                <div key={award.id}>
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-[1.0em] font-bold text-black">
+                      {award.title}
+                      {award.issuer && <span className="font-normal text-black/70"> — {award.issuer}</span>}
+                    </span>
+                    {award.date && <span className="text-[0.875em] text-black/60">{award.date}</span>}
+                  </div>
+                  {award.description && (
+                    <div
+                      className="mt-0.5 text-[0.9583em] text-black/80 preview"
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(award.description) }}
+                    />
+                  )}
                 </div>
               ))}
             </div>

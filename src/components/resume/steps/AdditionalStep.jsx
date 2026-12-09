@@ -31,11 +31,11 @@ const SECTIONS = [
     icon: Languages,
     color: "purple",
     description: "Languages you speak or write",
-    empty: { id: "", language: "", proficiency: "Conversational" },
+    empty: { id: "", name: "", proficiency: "Conversational" },
     fields: [
-      { key: "language",    label: "Language", placeholder: "Spanish", span: 2 },
+      { key: "name",        label: "Language", placeholder: "Spanish", span: 2, legacyKey: "language" },
       {
-        key: "proficiency", label: "Proficiency", type: "select", span: 2,
+        key: "proficiency", label: "Proficiency", type: "select", span: 2, legacyKey: "level",
         options: ["Native", "Fluent", "Professional", "Conversational", "Elementary"],
       },
     ],
@@ -131,8 +131,8 @@ const SectionPanel = ({ section }) => {
             <div className="flex justify-between items-center mb-3">
               <span className="text-xs font-medium text-muted-foreground">
                 {(() => {
-                  const primaryKey = section.fields[0]?.key;
-                  const primaryVal = primaryKey && item[primaryKey]?.trim();
+                  const primaryField = section.fields[0];
+                  const primaryVal = primaryField && (item[primaryField.key] || (primaryField.legacyKey && item[primaryField.legacyKey]) || "").trim();
                   return primaryVal || <span className="italic text-stone-400">(not specified)</span>;
                 })()}
               </span>
@@ -146,7 +146,7 @@ const SectionPanel = ({ section }) => {
                   <Label className="text-xs mb-1 block">{field.label}</Label>
                   {field.type === "select" ? (
                     <select
-                      value={item[field.key] || ""}
+                      value={item[field.key] || (field.legacyKey && item[field.legacyKey]) || ""}
                       onChange={(e) => updateItem(item.id, field.key, e.target.value)}
                       className="w-full h-8 text-sm rounded-md border border-input bg-background px-2 focus:outline-none focus:ring-1 focus:ring-orange-300"
                     >
@@ -156,7 +156,7 @@ const SectionPanel = ({ section }) => {
                     </select>
                   ) : field.multiline ? (
                     <textarea
-                      value={item[field.key] || ""}
+                      value={item[field.key] || (field.legacyKey && item[field.legacyKey]) || ""}
                       onChange={(e) => updateItem(item.id, field.key, e.target.value)}
                       placeholder={field.placeholder}
                       rows={2}
@@ -164,7 +164,7 @@ const SectionPanel = ({ section }) => {
                     />
                   ) : (
                     <Input
-                      value={item[field.key] || ""}
+                      value={item[field.key] || (field.legacyKey && item[field.legacyKey]) || ""}
                       onChange={(e) => updateItem(item.id, field.key, e.target.value)}
                       placeholder={field.placeholder}
                       className="h-8 text-sm"

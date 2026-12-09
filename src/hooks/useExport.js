@@ -9,6 +9,7 @@
 
 import { useContext, useCallback, useState } from "react";
 import { ResumeInfoContext } from "../context/ResumeInfoContext";
+import { normalizeResumeData } from "../lib/resumeSchema";
 
 // ─── tiny HTML → plain-text helper ───────────────────────────────────────────
 export function htmlToText(html = "") {
@@ -93,20 +94,19 @@ export function exportPDF(_resumeTitle, { fallbackTimeoutMs = 60000 } = {}) {
 }
 
 // ─── TXT ─────────────────────────────────────────────────────────────────────
-export function buildTxtContent(data) {
+export function buildTxtContent(rawData) {
   const {
-    firstName = "", lastName = "", role = "", email = "", phone = "",
-    location = "", city = "", country = "",
-    linkedin = "", github = "", portfolio = "",
-    summary = "",
-    experience = [], education = [], skills = [],
-    project = [], certifications = [], languages = [],
-    volunteer = [], awards = [],
-    sectionTitles = {},
-  } = data;
+    firstName, lastName, role, email, phone,
+    fullLocation,
+    linkedin, github, portfolio, website,
+    summary,
+    experience, education, skills,
+    project, certifications, languages,
+    volunteer, awards,
+    sectionTitles,
+  } = normalizeResumeData(rawData);
 
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
-  const fullLocation = location || [city, country].filter(Boolean).join(", ");
   const lines = [];
 
   const sec = (key, fallback) => sectionTitles?.[key] || fallback;
@@ -114,7 +114,7 @@ export function buildTxtContent(data) {
   // Header
   lines.push(fullName.toUpperCase());
   if (role) lines.push(role);
-  const contact = [email, phone, fullLocation, linkedin, github, portfolio].filter(Boolean);
+  const contact = [email, phone, fullLocation, linkedin, github, portfolio, website].filter(Boolean);
   if (contact.length) lines.push(contact.join("  |  "));
   lines.push("");
 
@@ -128,11 +128,12 @@ export function buildTxtContent(data) {
   }
 
   // Experience
-  if (experience?.length) {
+  const activeExp = experience.filter((e) => e.title || e.company);
+  if (activeExp.length) {
     lines.push("─".repeat(60));
     lines.push(sec(2, "EXPERIENCE").toUpperCase());
     lines.push("─".repeat(60));
-    experience.forEach((exp) => {
+    activeExp.forEach((exp) => {
       const period = [exp.startDate, exp.current ? "Present" : exp.endDate].filter(Boolean).join(" – ");
       lines.push(`${exp.title || ""}${exp.company ? "  ·  " + exp.company : ""}${period ? "  ·  " + period : ""}`);
       if (exp.location) lines.push(exp.location);
@@ -142,11 +143,12 @@ export function buildTxtContent(data) {
   }
 
   // Education
-  if (education?.length) {
+  const activeEdu = education.filter((e) => e.degree || e.school);
+  if (activeEdu.length) {
     lines.push("─".repeat(60));
     lines.push(sec(3, "EDUCATION").toUpperCase());
     lines.push("─".repeat(60));
-    education.forEach((edu) => {
+    activeEdu.forEach((edu) => {
       lines.push(`${edu.degree || ""}${edu.school ? "  ·  " + edu.school : ""}${edu.graduationDate ? "  ·  " + edu.graduationDate : ""}`);
       if (edu.gpa) lines.push(`GPA: ${edu.gpa}`);
       if (edu.description) lines.push(htmlToText(edu.description));
@@ -155,65 +157,75 @@ export function buildTxtContent(data) {
   }
 
   // Skills
-  if (skills?.length) {
+  const activeSkills = skills.filter((s) => s.name);
+  if (activeSkills.length) {
     lines.push("─".repeat(60));
     lines.push(sec(4, "SKILLS").toUpperCase());
     lines.push("─".repeat(60));
-    lines.push(skills.map((s) => s.name).join(", "));
+    lines.push(activeSkills.map((s) => s.name).join(", "));
     lines.push("");
   }
 
   // Projects
-  if (project?.length) {
+  const activeProjects = project.filter((p) => p.title);
+  if (activeProjects.length) {
     lines.push("─".repeat(60));
     lines.push(sec(5, "PROJECTS").toUpperCase());
     lines.push("─".repeat(60));
-    project.forEach((p) => {
-      lines.push(`${p.name || ""}${p.technologies ? "  ·  " + p.technologies : ""}${p.link ? "  ·  " + p.link : ""}`);
+    activeProjects.forEach((p) => {
+      const period = [p.startDate, p.current ? "Present" : p.endDate].filter(Boolean).join(" – ");
+      lines.push(
+        [p.title, p.tech, p.organization, period, p.url].filter(Boolean).join("  ·  ")
+      );
       if (p.description) lines.push(htmlToText(p.description));
       lines.push("");
     });
   }
 
   // Certifications
-  if (certifications?.length) {
+  const activeCerts = certifications.filter((c) => c.name);
+  if (activeCerts.length) {
     lines.push("─".repeat(60));
-    lines.push("CERTIFICATIONS");
+    lines.push(sec(7, "CERTIFICATIONS").toUpperCase());
     lines.push("─".repeat(60));
-    certifications.forEach((c) => {
-      lines.push(`${c.name || ""}${c.issuer ? "  ·  " + c.issuer : ""}${c.date ? "  ·  " + c.date : ""}`);
+    activeCerts.forEach((c) => {
+      lines.push([c.name, c.issuer, c.date, c.url].filter(Boolean).join("  ·  "));
     });
     lines.push("");
   }
 
   // Languages
-  if (languages?.length) {
+  const activeLangs = languages.filter((l) => l.name);
+  if (activeLangs.length) {
     lines.push("─".repeat(60));
-    lines.push("LANGUAGES");
+    lines.push(sec(6, "LANGUAGES").toUpperCase());
     lines.push("─".repeat(60));
-    lines.push(languages.map((l) => `${l.name}${l.proficiency ? " (" + l.proficiency + ")" : ""}`).join(", "));
+    lines.push(activeLangs.map((l) => `${l.name}${l.proficiency ? " (" + l.proficiency + ")" : ""}`).join(", "));
     lines.push("");
   }
 
   // Volunteer
-  if (volunteer?.length) {
+  const activeVolunteer = volunteer.filter((v) => v.role || v.organization);
+  if (activeVolunteer.length) {
     lines.push("─".repeat(60));
-    lines.push("VOLUNTEER");
+    lines.push(sec(9, "VOLUNTEER").toUpperCase());
     lines.push("─".repeat(60));
-    volunteer.forEach((v) => {
-      lines.push(`${v.role || ""}${v.organization ? "  ·  " + v.organization : ""}${v.startDate ? "  ·  " + v.startDate : ""}`);
+    activeVolunteer.forEach((v) => {
+      const period = [v.startDate, v.endDate].filter(Boolean).join(" – ");
+      lines.push([v.role, v.organization, period].filter(Boolean).join("  ·  "));
       if (v.description) lines.push(htmlToText(v.description));
       lines.push("");
     });
   }
 
   // Awards
-  if (awards?.length) {
+  const activeAwards = awards.filter((a) => a.title);
+  if (activeAwards.length) {
     lines.push("─".repeat(60));
-    lines.push("AWARDS & ACHIEVEMENTS");
+    lines.push(sec(8, "AWARDS & ACHIEVEMENTS").toUpperCase());
     lines.push("─".repeat(60));
-    awards.forEach((a) => {
-      lines.push(`${a.title || ""}${a.issuer ? "  ·  " + a.issuer : ""}${a.date ? "  ·  " + a.date : ""}`);
+    activeAwards.forEach((a) => {
+      lines.push([a.title, a.issuer, a.date].filter(Boolean).join("  ·  "));
       if (a.description) lines.push(htmlToText(a.description));
       lines.push("");
     });
@@ -235,25 +247,24 @@ function exportTXT(data, title) {
 // ─── DOCX ─────────────────────────────────────────────────────────────────────
 // Built with the `docx` library (https://docx.js.org).
 // We dynamically import it so it doesn't bloat the initial bundle.
-export async function buildDocxDocument(data) {
+export async function buildDocxDocument(rawData) {
   const {
     Document, Paragraph, TextRun, HeadingLevel,
     AlignmentType, BorderStyle,
   } = await import("docx");
 
   const {
-    firstName = "", lastName = "", role = "", email = "", phone = "",
-    location = "", city = "", country = "",
-    linkedin = "", github = "", portfolio = "",
-    summary = "",
-    experience = [], education = [], skills = [],
-    project = [], certifications = [], languages = [],
-    volunteer = [], awards = [],
-    sectionTitles = {},
-  } = data;
+    firstName, lastName, role, email, phone,
+    fullLocation,
+    linkedin, github, portfolio, website,
+    summary,
+    experience, education, skills,
+    project, certifications, languages,
+    volunteer, awards,
+    sectionTitles,
+  } = normalizeResumeData(rawData);
 
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
-  const fullLocation = location || [city, country].filter(Boolean).join(", ");
   const sec = (key, fallback) => (sectionTitles?.[key] || fallback).toUpperCase();
 
   const children = [];
@@ -323,7 +334,7 @@ export async function buildDocxDocument(data) {
     children: [new TextRun({ text: role, size: 22, color: "6b7280", italics: true })],
   }));
 
-  const contactParts = [email, phone, fullLocation, linkedin, github, portfolio].filter(Boolean);
+  const contactParts = [email, phone, fullLocation, linkedin, github, portfolio, website].filter(Boolean);
   if (contactParts.length) children.push(new Paragraph({
     alignment: AlignmentType.CENTER,
     spacing: { after: 120 },
@@ -387,15 +398,19 @@ export async function buildDocxDocument(data) {
   }
 
   // ── Projects ─────────────────────────────────────────────────────────────
-  if (project?.length) {
+  const activeProjects = project.filter((p) => p.title);
+  if (activeProjects.length) {
     children.push(sectionHeading(sec(5, "Projects")));
-    project.forEach((p) => {
+    activeProjects.forEach((p) => {
+      const period = [p.startDate, p.current ? "Present" : p.endDate].filter(Boolean).join(" – ");
       children.push(new Paragraph({
         spacing: { after: 40 },
         children: [
-          new TextRun({ text: p.name || "", bold: true, size: 22, color: "111827" }),
-          p.technologies ? new TextRun({ text: `  ·  ${p.technologies}`, size: 18, color: "6b7280", italics: true }) : null,
-          p.link ? new TextRun({ text: `  ·  ${p.link}`, size: 18, color: "2563eb" }) : null,
+          new TextRun({ text: p.title || "", bold: true, size: 22, color: "111827" }),
+          p.tech ? new TextRun({ text: `  ·  ${p.tech}`, size: 18, color: "6b7280", italics: true }) : null,
+          p.organization ? new TextRun({ text: `  ·  ${p.organization}`, size: 18, color: "374151" }) : null,
+          period ? new TextRun({ text: `  ·  ${period}`, size: 18, color: "6b7280", italics: true }) : null,
+          p.url ? new TextRun({ text: `  ·  ${p.url}`, size: 18, color: "2563eb" }) : null,
         ].filter(Boolean),
       }));
       children.push(...htmlToBullets(p.description));
@@ -404,15 +419,17 @@ export async function buildDocxDocument(data) {
   }
 
   // ── Certifications ────────────────────────────────────────────────────────
-  if (certifications?.length) {
-    children.push(sectionHeading("CERTIFICATIONS"));
-    certifications.forEach((c) => {
+  const activeCerts = certifications.filter((c) => c.name);
+  if (activeCerts.length) {
+    children.push(sectionHeading(sec(7, "Certifications")));
+    activeCerts.forEach((c) => {
       children.push(new Paragraph({
         spacing: { after: 60 },
         children: [
           new TextRun({ text: c.name || "", bold: true, size: 20, color: "111827" }),
           c.issuer ? new TextRun({ text: `  ·  ${c.issuer}`, size: 18, color: "374151" }) : null,
           c.date ? new TextRun({ text: `  ·  ${c.date}`, size: 18, color: "6b7280" }) : null,
+          c.url ? new TextRun({ text: `  ·  ${c.url}`, size: 18, color: "2563eb" }) : null,
         ].filter(Boolean),
       }));
     });
@@ -420,24 +437,27 @@ export async function buildDocxDocument(data) {
   }
 
   // ── Languages ─────────────────────────────────────────────────────────────
-  if (languages?.length) {
-    children.push(sectionHeading("LANGUAGES"));
+  const activeLangs = languages.filter((l) => l.name);
+  if (activeLangs.length) {
+    children.push(sectionHeading(sec(6, "Languages")));
     children.push(new Paragraph({
       spacing: { after: 120 },
-      children: [new TextRun({ text: languages.map((l) => `${l.name}${l.proficiency ? " (" + l.proficiency + ")" : ""}`).join("   •   "), size: 20, color: "374151" })],
+      children: [new TextRun({ text: activeLangs.map((l) => `${l.name}${l.proficiency ? " (" + l.proficiency + ")" : ""}`).join("   •   "), size: 20, color: "374151" })],
     }));
   }
 
   // ── Volunteer ────────────────────────────────────────────────────────────
-  if (volunteer?.length) {
-    children.push(sectionHeading("VOLUNTEER"));
-    volunteer.forEach((v) => {
+  const activeVolunteer = volunteer.filter((v) => v.role || v.organization);
+  if (activeVolunteer.length) {
+    children.push(sectionHeading(sec(9, "Volunteer")));
+    activeVolunteer.forEach((v) => {
+      const period = [v.startDate, v.endDate].filter(Boolean).join(" – ");
       children.push(new Paragraph({
         spacing: { after: 40 },
         children: [
           new TextRun({ text: v.role || "", bold: true, size: 22, color: "111827" }),
           v.organization ? new TextRun({ text: `  ·  ${v.organization}`, size: 20, color: "374151" }) : null,
-          v.startDate ? new TextRun({ text: `  ·  ${v.startDate}`, size: 18, color: "6b7280", italics: true }) : null,
+          period ? new TextRun({ text: `  ·  ${period}`, size: 18, color: "6b7280", italics: true }) : null,
         ].filter(Boolean),
       }));
       children.push(...htmlToBullets(v.description));
@@ -446,9 +466,10 @@ export async function buildDocxDocument(data) {
   }
 
   // ── Awards ────────────────────────────────────────────────────────────────
-  if (awards?.length) {
-    children.push(sectionHeading("AWARDS & ACHIEVEMENTS"));
-    awards.forEach((a) => {
+  const activeAwards = awards.filter((a) => a.title);
+  if (activeAwards.length) {
+    children.push(sectionHeading(sec(8, "Awards & Achievements")));
+    activeAwards.forEach((a) => {
       children.push(new Paragraph({
         spacing: { after: 40 },
         children: [

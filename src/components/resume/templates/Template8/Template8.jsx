@@ -1,36 +1,33 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
+import { normalizeResumeData } from "../../../../lib/resumeSchema";
 
 const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
   const {
-    firstName = "",
-    lastName = "",
-    email = "",
-    phone = "",
-    location = "",
-    city = "",
-    country = "",
-    summary = "",
-    role = "",
-    linkedin = "",
-    github = "",
-    portfolio = "",
-    website = "",
-    experience = [],
-    education = [],
-    skills = [],
-    project = [],
-    certifications = [],
-    languages = [],
-    awards = [],
-    hideSkillLevel = false,
+    firstName,
+    lastName,
+    email,
+    phone,
+    fullLocation,
+    summary,
+    role,
+    linkedin,
+    github,
+    portfolio,
+    website,
+    experience,
+    education,
+    skills,
+    project,
+    certifications,
+    languages,
+    volunteer,
+    awards,
     fontFamily,
     fontSize,
-    sectionTitles = {},
-    profilePhoto = "",
-  } = data;
-
-  const fullLocation = location || [city, country].filter(Boolean).join(", ");
+    sectionTitles,
+    profilePhoto,
+  } = normalizeResumeData(data);
 
   const contactItems = [
     email && { icon: "mail", text: email },
@@ -138,14 +135,14 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
         )}
 
         {/* Languages */}
-        {languages.filter(l => l.name).length > 0 && (
+        {languages.filter((l) => l.name).length > 0 && (
           <SidebarSection title={sectionTitles[6] || "Languages"}>
             <div className="space-y-2 px-2">
-              {languages.map((lang, i) => (
-                <div key={i}>
+              {languages.filter((l) => l.name).map((lang, i) => (
+                <div key={lang.id || i}>
                   <p className="text-[0.875em] font-bold text-black">{lang.name}</p>
-                  {lang.level && (
-                    <p className="text-[0.8em] text-gray-500">{lang.level}</p>
+                  {lang.proficiency && (
+                    <p className="text-[0.8em] text-gray-500">{lang.proficiency}</p>
                   )}
                 </div>
               ))}
@@ -278,6 +275,9 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
                   <div key={proj.id}>
                     <p className="font-bold text-[1.0833em] text-black">
                       {proj.title}
+                      {proj.tech && (
+                        <span className="font-normal italic text-[0.8333em] ml-2 text-gray-500">({proj.tech})</span>
+                      )}
                       {proj.url && (
                         <span className="font-normal text-[0.8333em] ml-2 text-gray-400">{proj.url}</span>
                       )}
@@ -291,6 +291,53 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
                   </div>
                 );
               })}
+            </div>
+          </MainSection>
+        )}
+        {/* Volunteer */}
+        {volunteer.filter((v) => v.role || v.organization).length > 0 && (
+          <MainSection title={sectionTitles[9] || "Volunteer"}>
+            <div className="space-y-3">
+              {volunteer.filter((v) => v.role || v.organization).map((vol) => (
+                <div key={vol.id}>
+                  <p className="font-bold text-[1.0em] text-black">{vol.role}</p>
+                  {vol.organization && <p className="text-[0.9167em] text-gray-600 italic">{vol.organization}</p>}
+                  {(vol.startDate || vol.endDate) && (
+                    <p className="text-[0.8333em] text-gray-500 mt-0.5">
+                      {[vol.startDate, vol.endDate].filter(Boolean).join(" – ")}
+                    </p>
+                  )}
+                  {vol.description && (
+                    <div
+                      className="mt-1 text-[0.9167em] text-gray-700 preview"
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(vol.description) }}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </MainSection>
+        )}
+
+        {/* Awards */}
+        {awards.filter((a) => a.title).length > 0 && (
+          <MainSection title={sectionTitles[8] || "Awards"}>
+            <div className="space-y-2">
+              {awards.filter((a) => a.title).map((award) => (
+                <div key={award.id}>
+                  <p className="font-bold text-[0.9583em] text-black">
+                    {award.title}
+                    {award.date && <span className="font-normal text-[0.8333em] text-gray-500 ml-2">{award.date}</span>}
+                  </p>
+                  {award.issuer && <p className="text-[0.875em] italic text-gray-600">{award.issuer}</p>}
+                  {award.description && (
+                    <div
+                      className="mt-0.5 text-[0.9167em] text-gray-700 preview"
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(award.description) }}
+                    />
+                  )}
+                </div>
+              ))}
             </div>
           </MainSection>
         )}

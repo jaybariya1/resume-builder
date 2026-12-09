@@ -85,6 +85,8 @@ describe("resumePayload mappers", () => {
     expect(data.lastName).toBe("Brewster Hopper");
     expect(data.role).toBe("Systems Architect");
     expect(data.phone).toBe("555-0100");
-    expect(data.experience).toEqual([{ id: "1", title: "Admiral" }]);
+    expect(data.experience).toMatchObject([
+      { id: "1", title: "Admiral", company: "", current: false },
+    ]);
   });
 });

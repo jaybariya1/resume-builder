@@ -1,35 +1,30 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
+import { normalizeResumeData } from "../../../../lib/resumeSchema";
 
 const Template9 = ({ data, accentColor = "#000000", previewId }) => {
   const {
-    firstName = "",
-    lastName = "",
-    email = "",
-    phone = "",
-    location = "",
-    city = "",
-    country = "",
-    summary = "",
-    role = "",
-    linkedin = "",
-    github = "",
-    portfolio = "",
-    website = "",
-    experience = [],
-    education = [],
-    skills = [],
-    project = [],
-    certifications = [],
-    languages = [],
-    awards = [],
-    hideSkillLevel = false,
+    firstName,
+    lastName,
+    email,
+    phone,
+    fullLocation,
+    summary,
+    role,
+    linkedin,
+    experience,
+    education,
+    skills,
+    project,
+    certifications,
+    languages,
+    volunteer,
+    awards,
+    hideSkillLevel,
     fontFamily,
     fontSize,
-    sectionTitles = {},
-  } = data;
-
-  const fullLocation = location || [city, country].filter(Boolean).join(", ");
+    sectionTitles,
+  } = normalizeResumeData(data);
 
   const SectionTitle = ({ children }) => (
     <div className="mb-3">
@@ -218,14 +213,14 @@ const Template9 = ({ data, accentColor = "#000000", previewId }) => {
       )}
 
       {/* ── LANGUAGES ── */}
-      {languages.filter(l => l.name).length > 0 && (
+      {languages.filter((l) => l.name).length > 0 && (
         <section className="mb-5">
           <SectionTitle>{sectionTitles[6] || "Languages"}</SectionTitle>
           <div className="flex flex-wrap gap-x-8 gap-y-1 text-[0.9583em] text-black">
-            {languages.map((lang, i) => (
-              <span key={i}>
+            {languages.filter((l) => l.name).map((lang, i) => (
+              <span key={lang.id || i}>
                 • <span className="font-semibold">{lang.name}</span>
-                {lang.level && <span className="text-gray-600"> — {lang.level}</span>}
+                {lang.proficiency && <span className="text-gray-600"> — {lang.proficiency}</span>}
               </span>
             ))}
           </div>
@@ -276,6 +271,9 @@ const Template9 = ({ data, accentColor = "#000000", previewId }) => {
               <TwoColRow key={proj.id} dateTop={dateRange}>
                 <p className="font-bold text-[1em] text-black">
                   {proj.title}
+                  {proj.tech && (
+                    <span className="font-normal italic text-[0.875em] ml-2 text-gray-500">({proj.tech})</span>
+                  )}
                   {proj.url && (
                     <span className="font-normal text-[0.875em] ml-2 italic text-gray-400">{proj.url}</span>
                   )}
@@ -289,6 +287,27 @@ const Template9 = ({ data, accentColor = "#000000", previewId }) => {
               </TwoColRow>
             );
           })}
+        </section>
+      )}
+      {/* ── VOLUNTEER ── */}
+      {volunteer.filter((v) => v.role || v.organization).length > 0 && (
+        <section className="mb-5">
+          <SectionTitle>{sectionTitles[9] || "Volunteer"}</SectionTitle>
+          {volunteer.filter((v) => v.role || v.organization).map((vol) => (
+            <TwoColRow
+              key={vol.id}
+              dateTop={[vol.startDate, vol.endDate].filter(Boolean).join(" – ")}
+            >
+              <p className="font-bold text-[1em] text-black">{vol.role}</p>
+              {vol.organization && <p className="text-[0.9167em] italic text-gray-600">{vol.organization}</p>}
+              {vol.description && (
+                <div
+                  className="mt-1 text-[0.9167em] text-black preview"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(vol.description) }}
+                />
+              )}
+            </TwoColRow>
+          ))}
         </section>
       )}
     </main>
