@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 import { Packer } from "docx";
-import { normalizeResumeData } from "../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle } from "../lib/resumeSchema";
 import { rowToResumeData } from "../lib/resumePayload";
 import { TEMPLATES } from "../components/resume/templates";
 import { buildTxtContent, buildDocxDocument } from "../hooks/useExport";
@@ -170,5 +170,106 @@ describe("Export consistency (TXT & DOCX) with canonical and legacy fields", () 
     expect(buffer[0]).toBe(0x50);
     expect(buffer[1]).toBe(0x4b);
     expect(buffer.byteLength).toBeGreaterThan(2000);
+  });
+});
+
+describe("Task 1.1 audit regressions: legacy ResumeStartModal projects & sectionTitles", () => {
+  const LEGACY_START_MODAL_ROW = {
+    id: "legacy-start-modal-1",
+    title: "Imported Resume",
+    full_name: "Alex Rivera",
+    role: "Software Engineer",
+    email: "alex@example.com",
+    section_titles: {
+      1: "Executive Profile",
+      2: "Work History",
+      3: "Academic Background",
+      4: "Core Competencies",
+      5: "Selected Projects",
+      // Step 6 in ResumeEditor is "Additional Sections" — must NOT overwrite Languages!
+      6: "Extra Details",
+    },
+    content: {
+      summary: "<p>Full-stack engineer.</p>",
+      experience: [{ id: "e1", title: "Engineer", company: "Acme", startDate: "2022", current: true }],
+      education: [{ id: "ed1", degree: "B.S. CS", school: "State U", graduationDate: "2021" }],
+      skills: [{ id: "s1", name: "TypeScript", level: 3 }],
+      // Legacy ResumeStartModal stored techStack inside `organization` and omitted `tech`
+      project: [
+        {
+          id: "p-legacy",
+          title: "Analytics Portal",
+          url: "https://github.com/alex/analytics",
+          organization: "React, PostgreSQL, Docker",
+          description: "<p>Built real-time dashboards.</p>",
+        },
+      ],
+      languages: [{ id: "l1", name: "Spanish", proficiency: "Native" }],
+      certifications: [{ id: "c1", name: "GCP Associate", issuer: "Google", date: "2024" }],
+      volunteer: [{ id: "v1", role: "Mentor", organization: "Code.org", startDate: "2023", endDate: "Present" }],
+      awards: [{ id: "a1", title: "Hackathon Winner", issuer: "TechConf", date: "2024" }],
+      // Unknown extra field on content must not be dropped during normalization
+      legacyCustomNote: "Preserve untouched",
+    },
+  };
+
+  it("preserves legacy ResumeStartModal project organization without silently reinterpreting into tech", () => {
+    const normalized = rowToResumeData(LEGACY_START_MODAL_ROW);
+
+    expect(normalized.project[0].title).toBe("Analytics Portal");
+    expect(normalized.project[0].organization).toBe("React, PostgreSQL, Docker");
+    expect(normalized.project[0].tech).toBe("");
+    expect(normalized.legacyCustomNote).toBe("Preserve untouched");
+  });
+
+  it("renders legacy project organization across all 9 templates and respects sectionTitles without step-6 collision", () => {
+    const normalized = rowToResumeData(LEGACY_START_MODAL_ROW);
+
+    for (const [, meta] of Object.entries(TEMPLATES)) {
+      const Component = meta.component;
+      const { container } = render(<Component data={normalized} />);
+      const text = container.textContent || "";
+
+      // Legacy project organization is visible in every template
+      expect(text).toContain("Analytics Portal");
+      expect(text).toContain("React, PostgreSQL, Docker");
+
+      // Core sectionTitles[1..5] (including Summary in Templates 5 & 7)
+      expect(text).toContain("Executive Profile");
+      expect(text).toContain("Work History");
+      expect(text).toContain("Academic Background");
+      expect(text).toContain("Core Competencies");
+      expect(text).toContain("Selected Projects");
+
+      // Step 6 ("Additional Sections") rename must NOT overwrite Languages heading
+      expect(text).toContain("Languages");
+      expect(text).not.toContain("Extra Details");
+      cleanup();
+    }
+  });
+
+  it("uses consistent sectionTitles mapping in TXT and DOCX exports and preserves legacy project organization", async () => {
+    const normalized = rowToResumeData(LEGACY_START_MODAL_ROW);
+    const txt = buildTxtContent(normalized);
+
+    expect(txt).toContain("EXECUTIVE PROFILE");
+    expect(txt).toContain("WORK HISTORY");
+    expect(txt).toContain("ACADEMIC BACKGROUND");
+    expect(txt).toContain("CORE COMPETENCIES");
+    expect(txt).toContain("SELECTED PROJECTS");
+    expect(txt).toContain("LANGUAGES");
+    expect(txt).not.toContain("EXTRA DETAILS");
+    expect(txt).toContain("Analytics Portal  ·  React, PostgreSQL, Docker  ·  https://github.com/alex/analytics");
+
+    const doc = await buildDocxDocument(normalized);
+    const buffer = await Packer.toBuffer(doc);
+    expect(buffer[0]).toBe(0x50);
+    expect(buffer[1]).toBe(0x4b);
+    expect(buffer.byteLength).toBeGreaterThan(2000);
+
+    // Direct helper verification
+    expect(getSectionTitle(normalized.sectionTitles, "summary", "Summary")).toBe("Executive Profile");
+    expect(getSectionTitle(normalized.sectionTitles, "languages", "Languages")).toBe("Languages");
+    expect(getSectionTitle({ languages: "Spoken Languages" }, "languages", "Languages")).toBe("Spoken Languages");
   });
 });

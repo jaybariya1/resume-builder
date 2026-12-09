@@ -1,6 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
-import { normalizeResumeData } from "../../../../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle } from "../../../../lib/resumeSchema";
 
 const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
   const {
@@ -136,7 +136,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
 
         {/* Languages */}
         {languages.filter((l) => l.name).length > 0 && (
-          <SidebarSection title={sectionTitles[6] || "Languages"}>
+          <SidebarSection title={getSectionTitle(sectionTitles, "languages", "Languages")}>
             <div className="space-y-2 px-2">
               {languages.filter((l) => l.name).map((lang, i) => (
                 <div key={lang.id || i}>
@@ -152,7 +152,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
 
         {/* Certifications (as Courses) */}
         {certifications.filter(c => c.name).length > 0 && (
-          <SidebarSection title={sectionTitles[7] || "Courses"}>
+          <SidebarSection title={getSectionTitle(sectionTitles, "certifications", "Courses")}>
             <div className="space-y-3 px-2">
               {certifications.filter(c => c.name).map((cert, i) => (
                 <div key={i}>
@@ -174,7 +174,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
 
         {/* Skills in sidebar */}
         {skills.filter(s => s.name).length > 0 && (
-          <SidebarSection title={sectionTitles[4] || "Skills"}>
+          <SidebarSection title={getSectionTitle(sectionTitles, "skills", "Skills")}>
             <div className="space-y-1 px-2">
               {skills.filter(s => s.name).map((skill) => (
                 <div key={skill.id} className="flex items-center gap-1.5 text-[0.875em] text-gray-700">
@@ -192,7 +192,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
 
         {/* Professional Experience */}
         {experience.filter(e => e.title || e.company).length > 0 && (
-          <MainSection title={sectionTitles[2] || "Professional Experience"}>
+          <MainSection title={getSectionTitle(sectionTitles, "experience", "Professional Experience")}>
             <div className="space-y-4">
               {experience.map((exp) => {
                 if (!exp.title && !exp.company) return null;
@@ -226,7 +226,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
 
         {/* Education */}
         {education.filter(e => e.degree || e.school).length > 0 && (
-          <MainSection title={sectionTitles[3] || "Education"}>
+          <MainSection title={getSectionTitle(sectionTitles, "education", "Education")}>
             <div className="space-y-3">
               {education.map((edu) => {
                 if (!edu.degree && !edu.school) return null;
@@ -257,7 +257,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
 
         {/* Summary */}
         {summary && (
-          <MainSection title={sectionTitles[1] || "Summary"}>
+          <MainSection title={getSectionTitle(sectionTitles, "summary", "Summary")}>
             <div
               className="text-[0.9167em] text-gray-700 leading-[1.6] preview"
               dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
@@ -267,7 +267,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
 
         {/* Projects */}
         {project.filter(p => p.title).length > 0 && (
-          <MainSection title={sectionTitles[5] || "Projects"}>
+          <MainSection title={getSectionTitle(sectionTitles, "project", "Projects")}>
             <div className="space-y-3">
               {project.map((proj) => {
                 if (!proj.title) return null;
@@ -282,6 +282,9 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
                         <span className="font-normal text-[0.8333em] ml-2 text-gray-400">{proj.url}</span>
                       )}
                     </p>
+                    {proj.organization && (
+                      <p className="text-[0.9167em] italic text-gray-600">{proj.organization}</p>
+                    )}
                     {proj.description && (
                       <div
                         className="mt-1 text-[0.9167em] text-gray-700 preview"
@@ -296,7 +299,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
         )}
         {/* Volunteer */}
         {volunteer.filter((v) => v.role || v.organization).length > 0 && (
-          <MainSection title={sectionTitles[9] || "Volunteer"}>
+          <MainSection title={getSectionTitle(sectionTitles, "volunteer", "Volunteer")}>
             <div className="space-y-3">
               {volunteer.filter((v) => v.role || v.organization).map((vol) => (
                 <div key={vol.id}>
@@ -321,7 +324,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
 
         {/* Awards */}
         {awards.filter((a) => a.title).length > 0 && (
-          <MainSection title={sectionTitles[8] || "Awards"}>
+          <MainSection title={getSectionTitle(sectionTitles, "awards", "Awards")}>
             <div className="space-y-2">
               {awards.filter((a) => a.title).map((award) => (
                 <div key={award.id}>

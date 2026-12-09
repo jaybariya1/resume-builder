@@ -1,7 +1,7 @@
 import React from "react";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
-import { normalizeResumeData } from "../../../../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle } from "../../../../lib/resumeSchema";
 
 const Template1 = ({ data, previewId }) => {
   const {
@@ -111,7 +111,7 @@ const Template1 = ({ data, previewId }) => {
         {/* ── ABOUT ME ── */}
         {summary && (
           <section className="mb-5">
-            <SectionTitle>{sectionTitles[1] || "About Me"}</SectionTitle>
+            <SectionTitle>{getSectionTitle(sectionTitles, "summary", "About Me")}</SectionTitle>
             <div
               className="text-[0.9583em] leading-[1.7] text-black preview"
               dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
@@ -122,7 +122,7 @@ const Template1 = ({ data, previewId }) => {
         {/* ── EDUCATION ── */}
         {education.filter(e => e.degree || e.school).length > 0 && (
           <section className="mb-5">
-            <SectionTitle>{sectionTitles[3] || "Education"}</SectionTitle>
+            <SectionTitle>{getSectionTitle(sectionTitles, "education", "Education")}</SectionTitle>
             <div className="space-y-4">
               {education.map((edu) => {
                 if (!edu.degree && !edu.school) return null;
@@ -148,7 +148,7 @@ const Template1 = ({ data, previewId }) => {
         {/* ── WORK EXPERIENCE ── */}
         {experience.filter(e => e.title || e.company).length > 0 && (
           <section className="mb-5">
-            <SectionTitle>{sectionTitles[2] || "Work Experience"}</SectionTitle>
+            <SectionTitle>{getSectionTitle(sectionTitles, "experience", "Work Experience")}</SectionTitle>
             <div className="space-y-4">
               {experience.map((exp) => {
                 if (!exp.title && !exp.company) return null;
@@ -179,7 +179,7 @@ const Template1 = ({ data, previewId }) => {
         {/* ── PROJECTS ── */}
         {project.filter(p => p.title).length > 0 && (
           <section className="mb-5">
-            <SectionTitle>{sectionTitles[5] || "Projects"}</SectionTitle>
+            <SectionTitle>{getSectionTitle(sectionTitles, "project", "Projects")}</SectionTitle>
             <div className="space-y-4">
               {project.map((proj) => {
                 if (!proj.title) return null;
@@ -218,7 +218,7 @@ const Template1 = ({ data, previewId }) => {
         {/* ── SKILLS ── */}
         {uniqueSkills.length > 0 && (
           <section className="mb-5">
-            <SectionTitle>{sectionTitles[4] || "Skills"}</SectionTitle>
+            <SectionTitle>{getSectionTitle(sectionTitles, "skills", "Skills")}</SectionTitle>
             <div className="grid grid-cols-3 gap-x-4 gap-y-1.5">
               {uniqueSkills.map((skill) => (
                 <div key={skill.id} className="flex items-center gap-2">
@@ -233,7 +233,7 @@ const Template1 = ({ data, previewId }) => {
         {/* ── CERTIFICATIONS ── */}
         {certifications.filter((c) => c.name).length > 0 && (
           <section className="mb-5">
-            <SectionTitle>{sectionTitles[7] || "Certifications"}</SectionTitle>
+            <SectionTitle>{getSectionTitle(sectionTitles, "certifications", "Certifications")}</SectionTitle>
             <div className="space-y-1.5">
               {certifications.filter((c) => c.name).map((cert) => (
                 <div key={cert.id} className="flex justify-between items-baseline text-[0.9583em]">
@@ -251,7 +251,7 @@ const Template1 = ({ data, previewId }) => {
         {/* ── LANGUAGES ── */}
         {languages.filter((l) => l.name).length > 0 && (
           <section className="mb-5">
-            <SectionTitle>{sectionTitles[6] || "Languages"}</SectionTitle>
+            <SectionTitle>{getSectionTitle(sectionTitles, "languages", "Languages")}</SectionTitle>
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-[0.9583em] text-black">
               {languages.filter((l) => l.name).map((lang) => (
                 <span key={lang.id}>
@@ -266,7 +266,7 @@ const Template1 = ({ data, previewId }) => {
         {/* ── VOLUNTEER ── */}
         {volunteer.filter((v) => v.role || v.organization).length > 0 && (
           <section className="mb-5">
-            <SectionTitle>{sectionTitles[9] || "Volunteer"}</SectionTitle>
+            <SectionTitle>{getSectionTitle(sectionTitles, "volunteer", "Volunteer")}</SectionTitle>
             <div className="space-y-3">
               {volunteer.filter((v) => v.role || v.organization).map((vol) => (
                 <div key={vol.id}>
@@ -289,7 +289,7 @@ const Template1 = ({ data, previewId }) => {
         {/* ── AWARDS ── */}
         {awards.filter((a) => a.title).length > 0 && (
           <section className="mb-8">
-            <SectionTitle>{sectionTitles[8] || "Awards"}</SectionTitle>
+            <SectionTitle>{getSectionTitle(sectionTitles, "awards", "Awards")}</SectionTitle>
             <div className="space-y-2">
               {awards.filter((a) => a.title).map((award) => (
                 <div key={award.id}>

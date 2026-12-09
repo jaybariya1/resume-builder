@@ -1,6 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
-import { normalizeResumeData } from "../../../../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle } from "../../../../lib/resumeSchema";
 
 const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
   const {
@@ -99,7 +99,7 @@ const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
               className="text-[0.75em] uppercase tracking-widest font-semibold mb-2"
               style={{ color: accentColor }}
             >
-              {sectionTitles[4] || "Skills"}
+              {getSectionTitle(sectionTitles, "skills", "Skills")}
             </h2>
             <div className="space-y-2">
               {skills
@@ -138,7 +138,7 @@ const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
               className="text-[0.75em] uppercase tracking-widest font-semibold mb-2"
               style={{ color: accentColor }}
             >
-              {sectionTitles[3] || "Education"}
+              {getSectionTitle(sectionTitles, "education", "Education")}
             </h2>
             {education.map((edu) => {
               if (!edu.degree && !edu.school) return null;
@@ -165,7 +165,7 @@ const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
               className="text-[0.75em] uppercase tracking-widest font-semibold mb-2"
               style={{ color: accentColor }}
             >
-              {sectionTitles[6] || "Languages"}
+              {getSectionTitle(sectionTitles, "languages", "Languages")}
             </h2>
             <div className="space-y-1">
               {languages.filter((l) => l.name).map((lang) => (
@@ -188,7 +188,7 @@ const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
               className="text-[0.8333em] uppercase tracking-widest font-bold mb-2 pb-1 border-b"
               style={{ color: accentColor, borderColor: accentColor + "44" }}
             >
-              {sectionTitles[1] || "Profile"}
+              {getSectionTitle(sectionTitles, "summary", "Profile")}
             </h2>
             <div
               className="text-gray-700 preview leading-relaxed"
@@ -204,7 +204,7 @@ const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
               className="text-[0.8333em] uppercase tracking-widest font-bold mb-3 pb-1 border-b"
               style={{ color: accentColor, borderColor: accentColor + "44" }}
             >
-              {sectionTitles[2] || "Experience"}
+              {getSectionTitle(sectionTitles, "experience", "Experience")}
             </h2>
             {experience.map((exp) => {
               if (!exp.title && !exp.company) return null;
@@ -239,7 +239,7 @@ const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
               className="text-[0.8333em] uppercase tracking-widest font-bold mb-3 pb-1 border-b"
               style={{ color: accentColor, borderColor: accentColor + "44" }}
             >
-              {sectionTitles[5] || "Projects"}
+              {getSectionTitle(sectionTitles, "project", "Projects")}
             </h2>
             {project.map((proj) => {
               if (!proj.title) return null;
@@ -258,6 +258,11 @@ const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
                       )}
                     </p>
                   </div>
+                  {proj.organization && (
+                    <p className="text-[0.9167em] font-medium" style={{ color: accentColor }}>
+                      {proj.organization}
+                    </p>
+                  )}
                   {proj.description && (
                     <div
                       className="preview mt-1 text-gray-600 text-[1.0em]"
@@ -276,7 +281,7 @@ const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
               className="text-[0.8333em] uppercase tracking-widest font-bold mb-2 pb-1 border-b"
               style={{ color: accentColor, borderColor: accentColor + "44" }}
             >
-              {sectionTitles[7] || "Certifications"}
+              {getSectionTitle(sectionTitles, "certifications", "Certifications")}
             </h2>
             <div className="space-y-1.5">
               {certifications.filter((c) => c.name).map((cert) => (
@@ -299,7 +304,7 @@ const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
               className="text-[0.8333em] uppercase tracking-widest font-bold mb-2 pb-1 border-b"
               style={{ color: accentColor, borderColor: accentColor + "44" }}
             >
-              {sectionTitles[9] || "Volunteer"}
+              {getSectionTitle(sectionTitles, "volunteer", "Volunteer")}
             </h2>
             {volunteer.filter((v) => v.role || v.organization).map((vol) => (
               <div key={vol.id} className="mb-3">
@@ -330,7 +335,7 @@ const Template2 = ({ data, accentColor = "#f97316", previewId }) => {
               className="text-[0.8333em] uppercase tracking-widest font-bold mb-2 pb-1 border-b"
               style={{ color: accentColor, borderColor: accentColor + "44" }}
             >
-              {sectionTitles[8] || "Awards"}
+              {getSectionTitle(sectionTitles, "awards", "Awards")}
             </h2>
             <div className="space-y-1.5">
               {awards.filter((a) => a.title).map((award) => (

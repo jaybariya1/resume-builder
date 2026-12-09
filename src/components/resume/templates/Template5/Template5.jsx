@@ -1,6 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
-import { normalizeResumeData } from "../../../../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle } from "../../../../lib/resumeSchema";
 
 const createStyles = (fontFamily) => ({
   page: {
@@ -200,13 +200,13 @@ const Template5 = ({ data, previewId }) => {
       <hr style={styles.headerRule} />
 
       {summary && (
-        <Section title={sectionTitles[1] || "Summary"}>
+        <Section title={getSectionTitle(sectionTitles, "summary", "Summary")}>
           <Description html={summary} />
         </Section>
       )}
 
       {activeExperience.length > 0 && (
-        <Section title={sectionTitles[2] || "Experience"}>
+        <Section title={getSectionTitle(sectionTitles, "experience", "Experience")}>
           {activeExperience.map(exp => {
             const range = dateRange(exp.startDate, exp.endDate, exp.current);
             return (
@@ -228,7 +228,7 @@ const Template5 = ({ data, previewId }) => {
       )}
 
       {activeEducation.length > 0 && (
-        <Section title={sectionTitles[3] || "Education"}>
+        <Section title={getSectionTitle(sectionTitles, "education", "Education")}>
           {activeEducation.map(edu => {
             const range = dateRange(edu.startDate, edu.graduationDate);
             return (
@@ -250,7 +250,7 @@ const Template5 = ({ data, previewId }) => {
       )}
 
       {activeProjects.length > 0 && (
-        <Section title={sectionTitles[5] || "Projects"}>
+        <Section title={getSectionTitle(sectionTitles, "project", "Projects")}>
           {activeProjects.map(proj => {
             const range = dateRange(proj.startDate, proj.endDate, proj.current);
             return (
@@ -281,7 +281,7 @@ const Template5 = ({ data, previewId }) => {
       )}
 
       {skills.filter(s => s.name).length > 0 && (
-        <Section title={sectionTitles[4] || "Skills"}>
+        <Section title={getSectionTitle(sectionTitles, "skills", "Skills")}>
           <div style={{ paddingLeft: "102px" }}>
             {skills.filter(s => s.name).map(skill => {
               const filled = (skill.level ?? 2) + 1;
@@ -327,7 +327,7 @@ const Template5 = ({ data, previewId }) => {
       )}
 
       {certifications.filter((c) => c.name).length > 0 && (
-        <Section title={sectionTitles[7] || "Certifications"}>
+        <Section title={getSectionTitle(sectionTitles, "certifications", "Certifications")}>
           {certifications.filter((c) => c.name).map((cert) => (
             <DateRow key={cert.id} date={cert.date}>
               <span style={styles.companyName}>{cert.name}</span>
@@ -338,7 +338,7 @@ const Template5 = ({ data, previewId }) => {
       )}
 
       {languages.filter((l) => l.name).length > 0 && (
-        <Section title={sectionTitles[6] || "Languages"}>
+        <Section title={getSectionTitle(sectionTitles, "languages", "Languages")}>
           <div style={{ paddingLeft: "102px" }}>
             {languages
               .filter((l) => l.name)
@@ -349,7 +349,7 @@ const Template5 = ({ data, previewId }) => {
       )}
 
       {volunteer.filter((v) => v.role || v.organization).length > 0 && (
-        <Section title={sectionTitles[9] || "Volunteer"}>
+        <Section title={getSectionTitle(sectionTitles, "volunteer", "Volunteer")}>
           {volunteer.filter((v) => v.role || v.organization).map((vol) => (
             <DateRow key={vol.id} date={dateRange(vol.startDate, vol.endDate, false)}>
               {vol.organization && <div style={styles.companyName}>{vol.organization}</div>}
@@ -361,7 +361,7 @@ const Template5 = ({ data, previewId }) => {
       )}
 
       {awards.filter((a) => a.title).length > 0 && (
-        <Section title={sectionTitles[8] || "Awards"}>
+        <Section title={getSectionTitle(sectionTitles, "awards", "Awards")}>
           {awards.filter((a) => a.title).map((award) => (
             <DateRow key={award.id} date={award.date}>
               <span style={styles.companyName}>{award.title}</span>

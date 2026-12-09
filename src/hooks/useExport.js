@@ -9,7 +9,7 @@
 
 import { useContext, useCallback, useState } from "react";
 import { ResumeInfoContext } from "../context/ResumeInfoContext";
-import { normalizeResumeData } from "../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle } from "../lib/resumeSchema";
 
 // ─── tiny HTML → plain-text helper ───────────────────────────────────────────
 export function htmlToText(html = "") {
@@ -109,7 +109,7 @@ export function buildTxtContent(rawData) {
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
   const lines = [];
 
-  const sec = (key, fallback) => sectionTitles?.[key] || fallback;
+  const sec = (key, fallback) => getSectionTitle(sectionTitles, key, fallback);
 
   // Header
   lines.push(fullName.toUpperCase());
@@ -121,7 +121,7 @@ export function buildTxtContent(rawData) {
   // Summary
   if (summary) {
     lines.push("─".repeat(60));
-    lines.push(sec(1, "PROFESSIONAL SUMMARY").toUpperCase());
+    lines.push(sec("summary", "PROFESSIONAL SUMMARY").toUpperCase());
     lines.push("─".repeat(60));
     lines.push(htmlToText(summary));
     lines.push("");
@@ -131,7 +131,7 @@ export function buildTxtContent(rawData) {
   const activeExp = experience.filter((e) => e.title || e.company);
   if (activeExp.length) {
     lines.push("─".repeat(60));
-    lines.push(sec(2, "EXPERIENCE").toUpperCase());
+    lines.push(sec("experience", "EXPERIENCE").toUpperCase());
     lines.push("─".repeat(60));
     activeExp.forEach((exp) => {
       const period = [exp.startDate, exp.current ? "Present" : exp.endDate].filter(Boolean).join(" – ");
@@ -146,7 +146,7 @@ export function buildTxtContent(rawData) {
   const activeEdu = education.filter((e) => e.degree || e.school);
   if (activeEdu.length) {
     lines.push("─".repeat(60));
-    lines.push(sec(3, "EDUCATION").toUpperCase());
+    lines.push(sec("education", "EDUCATION").toUpperCase());
     lines.push("─".repeat(60));
     activeEdu.forEach((edu) => {
       lines.push(`${edu.degree || ""}${edu.school ? "  ·  " + edu.school : ""}${edu.graduationDate ? "  ·  " + edu.graduationDate : ""}`);
@@ -160,7 +160,7 @@ export function buildTxtContent(rawData) {
   const activeSkills = skills.filter((s) => s.name);
   if (activeSkills.length) {
     lines.push("─".repeat(60));
-    lines.push(sec(4, "SKILLS").toUpperCase());
+    lines.push(sec("skills", "SKILLS").toUpperCase());
     lines.push("─".repeat(60));
     lines.push(activeSkills.map((s) => s.name).join(", "));
     lines.push("");
@@ -170,7 +170,7 @@ export function buildTxtContent(rawData) {
   const activeProjects = project.filter((p) => p.title);
   if (activeProjects.length) {
     lines.push("─".repeat(60));
-    lines.push(sec(5, "PROJECTS").toUpperCase());
+    lines.push(sec("project", "PROJECTS").toUpperCase());
     lines.push("─".repeat(60));
     activeProjects.forEach((p) => {
       const period = [p.startDate, p.current ? "Present" : p.endDate].filter(Boolean).join(" – ");
@@ -186,7 +186,7 @@ export function buildTxtContent(rawData) {
   const activeCerts = certifications.filter((c) => c.name);
   if (activeCerts.length) {
     lines.push("─".repeat(60));
-    lines.push(sec(7, "CERTIFICATIONS").toUpperCase());
+    lines.push(sec("certifications", "CERTIFICATIONS").toUpperCase());
     lines.push("─".repeat(60));
     activeCerts.forEach((c) => {
       lines.push([c.name, c.issuer, c.date, c.url].filter(Boolean).join("  ·  "));
@@ -198,7 +198,7 @@ export function buildTxtContent(rawData) {
   const activeLangs = languages.filter((l) => l.name);
   if (activeLangs.length) {
     lines.push("─".repeat(60));
-    lines.push(sec(6, "LANGUAGES").toUpperCase());
+    lines.push(sec("languages", "LANGUAGES").toUpperCase());
     lines.push("─".repeat(60));
     lines.push(activeLangs.map((l) => `${l.name}${l.proficiency ? " (" + l.proficiency + ")" : ""}`).join(", "));
     lines.push("");
@@ -208,7 +208,7 @@ export function buildTxtContent(rawData) {
   const activeVolunteer = volunteer.filter((v) => v.role || v.organization);
   if (activeVolunteer.length) {
     lines.push("─".repeat(60));
-    lines.push(sec(9, "VOLUNTEER").toUpperCase());
+    lines.push(sec("volunteer", "VOLUNTEER").toUpperCase());
     lines.push("─".repeat(60));
     activeVolunteer.forEach((v) => {
       const period = [v.startDate, v.endDate].filter(Boolean).join(" – ");
@@ -222,7 +222,7 @@ export function buildTxtContent(rawData) {
   const activeAwards = awards.filter((a) => a.title);
   if (activeAwards.length) {
     lines.push("─".repeat(60));
-    lines.push(sec(8, "AWARDS & ACHIEVEMENTS").toUpperCase());
+    lines.push(sec("awards", "AWARDS & ACHIEVEMENTS").toUpperCase());
     lines.push("─".repeat(60));
     activeAwards.forEach((a) => {
       lines.push([a.title, a.issuer, a.date].filter(Boolean).join("  ·  "));
@@ -265,7 +265,7 @@ export async function buildDocxDocument(rawData) {
   } = normalizeResumeData(rawData);
 
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
-  const sec = (key, fallback) => (sectionTitles?.[key] || fallback).toUpperCase();
+  const sec = (key, fallback) => getSectionTitle(sectionTitles, key, fallback).toUpperCase();
 
   const children = [];
 
@@ -343,7 +343,7 @@ export async function buildDocxDocument(rawData) {
 
   // ── Summary ────────────────────────────────────────────────────────────────
   if (summary) {
-    children.push(sectionHeading(sec(1, "Professional Summary")));
+    children.push(sectionHeading(sec("summary", "Professional Summary")));
     const plain = htmlToText(summary);
     children.push(new Paragraph({
       spacing: { after: 80 },
@@ -353,7 +353,7 @@ export async function buildDocxDocument(rawData) {
 
   // ── Experience ─────────────────────────────────────────────────────────────
   if (experience?.length) {
-    children.push(sectionHeading(sec(2, "Experience")));
+    children.push(sectionHeading(sec("experience", "Experience")));
     experience.forEach((exp) => {
       const period = [exp.startDate, exp.current ? "Present" : exp.endDate].filter(Boolean).join(" – ");
       children.push(new Paragraph({
@@ -372,7 +372,7 @@ export async function buildDocxDocument(rawData) {
 
   // ── Education ─────────────────────────────────────────────────────────────
   if (education?.length) {
-    children.push(sectionHeading(sec(3, "Education")));
+    children.push(sectionHeading(sec("education", "Education")));
     education.forEach((edu) => {
       children.push(new Paragraph({
         spacing: { after: 40 },
@@ -390,7 +390,7 @@ export async function buildDocxDocument(rawData) {
 
   // ── Skills ────────────────────────────────────────────────────────────────
   if (skills?.length) {
-    children.push(sectionHeading(sec(4, "Skills")));
+    children.push(sectionHeading(sec("skills", "Skills")));
     children.push(new Paragraph({
       spacing: { after: 120 },
       children: [new TextRun({ text: skills.map((s) => s.name).join("   •   "), size: 20, color: "374151" })],
@@ -400,7 +400,7 @@ export async function buildDocxDocument(rawData) {
   // ── Projects ─────────────────────────────────────────────────────────────
   const activeProjects = project.filter((p) => p.title);
   if (activeProjects.length) {
-    children.push(sectionHeading(sec(5, "Projects")));
+    children.push(sectionHeading(sec("project", "Projects")));
     activeProjects.forEach((p) => {
       const period = [p.startDate, p.current ? "Present" : p.endDate].filter(Boolean).join(" – ");
       children.push(new Paragraph({
@@ -421,7 +421,7 @@ export async function buildDocxDocument(rawData) {
   // ── Certifications ────────────────────────────────────────────────────────
   const activeCerts = certifications.filter((c) => c.name);
   if (activeCerts.length) {
-    children.push(sectionHeading(sec(7, "Certifications")));
+    children.push(sectionHeading(sec("certifications", "Certifications")));
     activeCerts.forEach((c) => {
       children.push(new Paragraph({
         spacing: { after: 60 },
@@ -439,7 +439,7 @@ export async function buildDocxDocument(rawData) {
   // ── Languages ─────────────────────────────────────────────────────────────
   const activeLangs = languages.filter((l) => l.name);
   if (activeLangs.length) {
-    children.push(sectionHeading(sec(6, "Languages")));
+    children.push(sectionHeading(sec("languages", "Languages")));
     children.push(new Paragraph({
       spacing: { after: 120 },
       children: [new TextRun({ text: activeLangs.map((l) => `${l.name}${l.proficiency ? " (" + l.proficiency + ")" : ""}`).join("   •   "), size: 20, color: "374151" })],
@@ -449,7 +449,7 @@ export async function buildDocxDocument(rawData) {
   // ── Volunteer ────────────────────────────────────────────────────────────
   const activeVolunteer = volunteer.filter((v) => v.role || v.organization);
   if (activeVolunteer.length) {
-    children.push(sectionHeading(sec(9, "Volunteer")));
+    children.push(sectionHeading(sec("volunteer", "Volunteer")));
     activeVolunteer.forEach((v) => {
       const period = [v.startDate, v.endDate].filter(Boolean).join(" – ");
       children.push(new Paragraph({
@@ -468,7 +468,7 @@ export async function buildDocxDocument(rawData) {
   // ── Awards ────────────────────────────────────────────────────────────────
   const activeAwards = awards.filter((a) => a.title);
   if (activeAwards.length) {
-    children.push(sectionHeading(sec(8, "Awards & Achievements")));
+    children.push(sectionHeading(sec("awards", "Awards & Achievements")));
     activeAwards.forEach((a) => {
       children.push(new Paragraph({
         spacing: { after: 40 },

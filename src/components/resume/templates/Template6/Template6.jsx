@@ -1,6 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
-import { normalizeResumeData } from "../../../../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle } from "../../../../lib/resumeSchema";
 
 /* ── Icon helpers (inline SVGs to avoid lucide import issues at scale) ─── */
 const IconSummary = () => (
@@ -135,7 +135,7 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
       {/* ── SUMMARY ── */}
       {summary && (
         <section className="mb-5">
-          <SectionHeader icon={IconSummary}>{sectionTitles[1] || "Summary"}</SectionHeader>
+          <SectionHeader icon={IconSummary}>{getSectionTitle(sectionTitles, "summary", "Summary")}</SectionHeader>
           <Divider />
           <div
             className="text-[0.9167em] leading-[1.6] text-gray-700 preview"
@@ -147,7 +147,7 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
       {/* ── PROFESSIONAL EXPERIENCE ── */}
       {experience.filter(e => e.title || e.company).length > 0 && (
         <section className="mb-5">
-          <SectionHeader icon={IconExp}>{sectionTitles[2] || "Professional Experience"}</SectionHeader>
+          <SectionHeader icon={IconExp}>{getSectionTitle(sectionTitles, "experience", "Professional Experience")}</SectionHeader>
           <Divider />
           <div className="space-y-4">
             {experience.map((exp) => {
@@ -196,7 +196,7 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
       {/* ── EDUCATION ── */}
       {education.filter(e => e.degree || e.school).length > 0 && (
         <section className="mb-5">
-          <SectionHeader icon={IconEdu}>{sectionTitles[3] || "Education"}</SectionHeader>
+          <SectionHeader icon={IconEdu}>{getSectionTitle(sectionTitles, "education", "Education")}</SectionHeader>
           <Divider />
           <div className="space-y-3">
             {education.map((edu) => {
@@ -231,7 +231,7 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
       {/* ── SKILLS ── */}
       {skills.filter(s => s.name).length > 0 && (
         <section className="mb-5">
-          <SectionHeader icon={IconSkills}>{sectionTitles[4] || "Skills"}</SectionHeader>
+          <SectionHeader icon={IconSkills}>{getSectionTitle(sectionTitles, "skills", "Skills")}</SectionHeader>
           <Divider />
           <div className="grid grid-cols-3 gap-x-4 gap-y-1">
             {skills.filter(s => s.name).map((skill) => (
@@ -247,7 +247,7 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
       {/* ── LANGUAGES ── */}
       {languages.filter((l) => l.name).length > 0 && (
         <section className="mb-5">
-          <SectionHeader icon={IconLang}>{sectionTitles[6] || "Languages"}</SectionHeader>
+          <SectionHeader icon={IconLang}>{getSectionTitle(sectionTitles, "languages", "Languages")}</SectionHeader>
           <Divider />
           <div className="flex flex-wrap gap-x-8 gap-y-1 text-[0.9167em] text-gray-700">
             {languages.filter((l) => l.name).map((lang, i) => (
@@ -263,7 +263,7 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
       {/* ── CERTIFICATIONS ── */}
       {certifications.filter(c => c.name).length > 0 && (
         <section className="mb-5">
-          <SectionHeader icon={IconCert}>{sectionTitles[7] || "Certificates"}</SectionHeader>
+          <SectionHeader icon={IconCert}>{getSectionTitle(sectionTitles, "certifications", "Certificates")}</SectionHeader>
           <Divider />
           <div className="grid grid-cols-3 gap-x-4 gap-y-1">
             {certifications.filter(c => c.name).map((cert, i) => (
@@ -279,7 +279,7 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
       {/* ── PROJECTS ── */}
       {project.filter(p => p.title).length > 0 && (
         <section className="mb-5">
-          <SectionHeader icon={IconSummary}>{sectionTitles[5] || "Projects"}</SectionHeader>
+          <SectionHeader icon={IconSummary}>{getSectionTitle(sectionTitles, "project", "Projects")}</SectionHeader>
           <Divider />
           <div className="space-y-3">
             {project.map((proj) => {
@@ -295,6 +295,9 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
                       <span className="font-normal text-[0.8333em] ml-2 text-gray-400">{proj.url}</span>
                     )}
                   </p>
+                  {proj.organization && (
+                    <p className="text-[0.875em] italic text-gray-600">{proj.organization}</p>
+                  )}
                   {proj.description && (
                     <div
                       className="mt-1 text-[0.9167em] text-gray-700 preview"
@@ -310,7 +313,7 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
       {/* ── VOLUNTEER ── */}
       {volunteer.filter((v) => v.role || v.organization).length > 0 && (
         <section className="mb-5">
-          <SectionHeader icon={IconExp}>{sectionTitles[9] || "Volunteer"}</SectionHeader>
+          <SectionHeader icon={IconExp}>{getSectionTitle(sectionTitles, "volunteer", "Volunteer")}</SectionHeader>
           <Divider />
           <div className="space-y-3">
             {volunteer.filter((v) => v.role || v.organization).map((vol) => (
@@ -339,7 +342,7 @@ const Template6 = ({ data, accentColor = "#d4a017", previewId }) => {
       {/* ── AWARDS ── */}
       {awards.filter((a) => a.title).length > 0 && (
         <section className="mb-5">
-          <SectionHeader icon={IconCert}>{sectionTitles[8] || "Awards"}</SectionHeader>
+          <SectionHeader icon={IconCert}>{getSectionTitle(sectionTitles, "awards", "Awards")}</SectionHeader>
           <Divider />
           <div className="space-y-2">
             {awards.filter((a) => a.title).map((award) => (

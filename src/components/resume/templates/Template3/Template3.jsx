@@ -1,6 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
-import { normalizeResumeData } from "../../../../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle } from "../../../../lib/resumeSchema";
 
 const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
   const {
@@ -92,7 +92,7 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
       {/* SUMMARY */}
       {summary && (
         <>
-          <SectionTitle><div className="text-[1.25em]">{sectionTitles[1] || "Profile"}</div></SectionTitle>
+          <SectionTitle><div className="text-[1.25em]">{getSectionTitle(sectionTitles, "summary", "Profile")}</div></SectionTitle>
           <div
             className="text-gray-700 preview leading-relaxed"
             dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
@@ -103,7 +103,7 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
       {/* EXPERIENCE */}
       {experience.filter((e) => e.title || e.company).length > 0 && (
         <>
-          <SectionTitle ><div className="text-[1.25em] font-bold" style={{ color: accentColor }}>{sectionTitles[2] || "Experience"}</div></SectionTitle>
+          <SectionTitle ><div className="text-[1.25em] font-bold" style={{ color: accentColor }}>{getSectionTitle(sectionTitles, "experience", "Experience")}</div></SectionTitle>
           {experience.map((exp) => {
             if (!exp.title && !exp.company) return null;
             return (
@@ -137,7 +137,7 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
       {/* EDUCATION */}
       {education.filter((e) => e.degree || e.school).length > 0 && (
         <>
-          <SectionTitle><div className="text-[1.25em]">{sectionTitles[3] || "Education"}</div></SectionTitle>
+          <SectionTitle><div className="text-[1.25em]">{getSectionTitle(sectionTitles, "education", "Education")}</div></SectionTitle>
           {education.map((edu) => {
             if (!edu.degree && !edu.school) return null;
             return (
@@ -173,7 +173,7 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
       {/* PROJECTS */}
       {project.filter((p) => p.title).length > 0 && (
         <>
-          <SectionTitle><div className="text-[1.25em]">{sectionTitles[5] || "Projects"}</div></SectionTitle>
+          <SectionTitle><div className="text-[1.25em]">{getSectionTitle(sectionTitles, "project", "Projects")}</div></SectionTitle>
           {project.map((proj) => {
             if (!proj.title) return null;
             return (
@@ -189,6 +189,9 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
                     </span>
                   )}
                 </p>
+                {proj.organization && (
+                  <p className="text-[0.9583em] italic text-gray-600">{proj.organization}</p>
+                )}
                 {proj.description && (
                   <div
                     className="preview mt-1 text-gray-700 text-[1.0em]"
@@ -204,7 +207,7 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
       {/* SKILLS */}
       {skills.filter((s) => s.name).length > 0 && (
         <>
-          <SectionTitle><div className="text-[1.25em]">{sectionTitles[4] || "Skills"}</div></SectionTitle>
+          <SectionTitle><div className="text-[1.25em]">{getSectionTitle(sectionTitles, "skills", "Skills")}</div></SectionTitle>
           <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
             {skills.filter((s) => s.name).map((skill) => {
               const filled = (skill.level ?? 2) + 1;
@@ -231,7 +234,7 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
       {/* CERTIFICATIONS */}
       {certifications.filter((c) => c.name).length > 0 && (
         <>
-          <SectionTitle><div className="text-[1.25em]">{sectionTitles[7] || "Certifications"}</div></SectionTitle>
+          <SectionTitle><div className="text-[1.25em]">{getSectionTitle(sectionTitles, "certifications", "Certifications")}</div></SectionTitle>
           <div className="space-y-1.5">
             {certifications.filter((c) => c.name).map((cert) => (
               <div key={cert.id} className="flex justify-between items-baseline">
@@ -249,7 +252,7 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
       {/* LANGUAGES */}
       {languages.filter((l) => l.name).length > 0 && (
         <>
-          <SectionTitle><div className="text-[1.25em]">{sectionTitles[6] || "Languages"}</div></SectionTitle>
+          <SectionTitle><div className="text-[1.25em]">{getSectionTitle(sectionTitles, "languages", "Languages")}</div></SectionTitle>
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-gray-700">
             {languages.filter((l) => l.name).map((lang) => (
               <span key={lang.id}>
@@ -264,7 +267,7 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
       {/* VOLUNTEER */}
       {volunteer.filter((v) => v.role || v.organization).length > 0 && (
         <>
-          <SectionTitle><div className="text-[1.25em]">{sectionTitles[9] || "Volunteer"}</div></SectionTitle>
+          <SectionTitle><div className="text-[1.25em]">{getSectionTitle(sectionTitles, "volunteer", "Volunteer")}</div></SectionTitle>
           {volunteer.filter((v) => v.role || v.organization).map((vol) => (
             <div key={vol.id} className="mb-3">
               <div className="flex justify-between items-start">
@@ -290,7 +293,7 @@ const Template3 = ({ data, accentColor = "#7c3aed", previewId }) => {
       {/* AWARDS */}
       {awards.filter((a) => a.title).length > 0 && (
         <>
-          <SectionTitle><div className="text-[1.25em]">{sectionTitles[8] || "Awards"}</div></SectionTitle>
+          <SectionTitle><div className="text-[1.25em]">{getSectionTitle(sectionTitles, "awards", "Awards")}</div></SectionTitle>
           <div className="space-y-2">
             {awards.filter((a) => a.title).map((award) => (
               <div key={award.id}>

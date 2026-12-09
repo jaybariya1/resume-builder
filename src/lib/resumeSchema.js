@@ -80,7 +80,7 @@ export function normalizeProject(item, index = 0) {
     id: item.id ?? `proj-${index}`,
     title: asStr(item.title || item.name),
     url: asStr(item.url || item.link || item.github),
-    tech: asStr(item.tech || item.technologies),
+    tech: asStr(item.tech || item.technologies || item.techStack),
     organization: asStr(item.organization),
     location: asStr(item.location),
     startDate: asStr(item.startDate),
@@ -200,4 +200,44 @@ export function normalizeResumeData(raw = {}) {
     volunteer: asArray(src.volunteer).map(normalizeVolunteer).filter(Boolean),
     awards: asArray(src.awards).map(normalizeAward).filter(Boolean),
   };
+}
+
+/**
+ * Canonical section-title mapping aligned with ResumeEditor STEP_DEFS:
+ *   1 = Professional Summary, 2 = Experience, 3 = Education, 4 = Skills, 5 = Project.
+ * Step 6 in STEP_DEFS is the "Additional Sections" container card, so additional
+ * sub-sections (languages, certifications, awards, volunteer) intentionally avoid
+ * reading numeric key 6 to prevent collisions when step 6 is renamed.
+ */
+export const SECTION_TITLE_KEYS = {
+  summary: 1,
+  experience: 2,
+  education: 3,
+  skills: 4,
+  project: 5,
+};
+
+export function getSectionTitle(sectionTitles, sectionKey, fallback) {
+  const titles =
+    sectionTitles && typeof sectionTitles === "object" && !Array.isArray(sectionTitles)
+      ? sectionTitles
+      : {};
+
+  if (sectionKey in SECTION_TITLE_KEYS) {
+    const numericKey = SECTION_TITLE_KEYS[sectionKey];
+    return titles[numericKey] || titles[sectionKey] || fallback;
+  }
+  if (sectionKey === "languages") {
+    return titles.languages || fallback;
+  }
+  if (sectionKey === "certifications") {
+    return titles.certifications || titles[7] || fallback;
+  }
+  if (sectionKey === "awards") {
+    return titles.awards || titles[8] || fallback;
+  }
+  if (sectionKey === "volunteer") {
+    return titles.volunteer || titles[9] || fallback;
+  }
+  return titles[sectionKey] || fallback;
 }
