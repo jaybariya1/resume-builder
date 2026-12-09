@@ -22,11 +22,14 @@ const ResumePreview = ({ selectedId, accentColor, data, scale, isExportTarget = 
 
   // Resolve template: prop wins; fall back to what's stored inside the data
   const resolvedTemplateId = selectedId || resolvedData.templateId || "modern";
+  const templateMeta = TEMPLATES[resolvedTemplateId];
 
-  // Resolve accent: prop wins; fall back to what's stored inside the data
-  const resolvedAccent = accentColor || resolvedData.accentColor || resolvedData.accent;
+  // Resolve accent: only apply custom accent when template supports color
+  const resolvedAccent = templateMeta?.supportsColor
+    ? (accentColor || resolvedData.accentColor || resolvedData.accent || undefined)
+    : undefined;
 
-  const SelectedTemplate = TEMPLATES[resolvedTemplateId]?.component;
+  const SelectedTemplate = templateMeta?.component;
 
   if (!SelectedTemplate) {
     return (

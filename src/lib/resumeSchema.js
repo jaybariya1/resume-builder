@@ -7,6 +7,59 @@
  * are normalized consistently for the editor, Templates 1-9, and TXT/DOCX/PDF exports.
  */
 
+export const DEFAULT_STEP_ORDER = [1, 2, 3, 4, 5];
+
+export const PAGE_MARGIN_MAP = {
+  Narrow: "32px 40px",
+  Normal: "48px 60px",
+  Wide: "64px 80px",
+};
+
+/**
+ * Pure, non-mutating section order resolver.
+ * - Preserves `defaultOrder` when `stepOrder` is missing, null, invalid, or empty.
+ * - Deduplicates repeated IDs and ignores invalid/unknown IDs.
+ * - Appends any missing IDs from `defaultOrder` in their default order so sections are never omitted.
+ */
+export function resolveStepOrder(stepOrder, defaultOrder = DEFAULT_STEP_ORDER) {
+  const validSet = new Set(defaultOrder);
+  if (!Array.isArray(stepOrder) || stepOrder.length === 0) {
+    return [...defaultOrder];
+  }
+
+  const seen = new Set();
+  const resolved = [];
+
+  for (const rawId of stepOrder) {
+    const id = typeof rawId === "number" ? rawId : typeof rawId === "string" && /^\d+$/.test(rawId.trim()) ? Number(rawId.trim()) : NaN;
+    if (validSet.has(id) && !seen.has(id)) {
+      seen.add(id);
+      resolved.push(id);
+    }
+  }
+
+  for (const id of defaultOrder) {
+    if (!seen.has(id)) {
+      resolved.push(id);
+    }
+  }
+
+  return resolved;
+}
+
+/**
+ * Parse a `pageMargin` CSS shorthand (e.g. "32px 40px") into vertical/horizontal pixel values.
+ * Returns null when no custom margin is set so templates keep their default padding.
+ */
+export function parsePageMargin(pageMargin) {
+  if (typeof pageMargin !== "string" || !pageMargin.trim()) return null;
+  const parts = pageMargin.trim().split(/\s+/);
+  const y = parseInt(parts[0], 10);
+  const x = parseInt(parts[1] ?? parts[0], 10);
+  if (!Number.isFinite(y) || !Number.isFinite(x) || y < 0 || x < 0) return null;
+  return { paddingY: y, paddingX: x, css: `${y}px ${x}px` };
+}
+
 export function formatFullLocation({ location = "", city = "", country = "", pinCode = "" } = {}) {
   if (typeof location === "string" && location.trim()) {
     return location.trim();
@@ -184,9 +237,11 @@ export function normalizeResumeData(raw = {}) {
     accentColor: src.accentColor ?? src.accent ?? null,
     profilePhoto: asStr(src.profilePhoto),
     hideSkillLevel: Boolean(src.hideSkillLevel ?? false),
-    stepOrder: Array.isArray(src.stepOrder) && src.stepOrder.length > 0
-      ? src.stepOrder
-      : [1, 2, 3, 4, 5],
+    compactSpacing: Boolean(src.compactSpacing ?? false),
+    showPhoto: src.showPhoto !== undefined ? Boolean(src.showPhoto) : Boolean(asStr(src.profilePhoto)),
+    twoColumnSkills: Boolean(src.twoColumnSkills ?? false),
+    pageMargin: typeof src.pageMargin === "string" ? src.pageMargin : "",
+    stepOrder: resolveStepOrder(src.stepOrder),
     sectionTitles:
       src.sectionTitles && typeof src.sectionTitles === "object" && !Array.isArray(src.sectionTitles)
         ? src.sectionTitles

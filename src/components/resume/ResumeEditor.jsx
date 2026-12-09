@@ -51,6 +51,7 @@ import CustomizePanel from "./CustomizePanel";
 import { useAutoScroll } from "../../hooks/useAutoScroll";
 import { useExport } from "../../hooks/useExport";
 import { ScrollContext } from "../../context/ScrollContext";
+import { resolveStepOrder } from "../../lib/resumeSchema";
 
 // ─── Step definitions (id matches index for sectionTitles map) ───────────────
 const STEP_DEFS = [
@@ -409,9 +410,9 @@ export default function ResumeEditor({ mode }) {
       });
     }
 
-    // Restore middle order
+    // Restore middle order (safely normalized so invalid/incomplete DB rows never drop sections)
     if (resumeData.stepOrder && Array.isArray(resumeData.stepOrder)) {
-      setMiddleOrder(resumeData.stepOrder);
+      setMiddleOrder(resolveStepOrder(resumeData.stepOrder));
     }
 
     // Record loaded snapshot as baseline in edit mode so initial load doesn't trigger a redundant save

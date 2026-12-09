@@ -1,6 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
-import { normalizeResumeData, getSectionTitle } from "../../../../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle, resolveStepOrder, parsePageMargin } from "../../../../lib/resumeSchema";
 
 const createStyles = (fontFamily) => ({
   page: {
@@ -134,9 +134,15 @@ const Template5 = ({ data, previewId }) => {
     fontFamily,
     fontSize,
     sectionTitles,
+    stepOrder,
+    compactSpacing,
+    pageMargin,
+    twoColumnSkills,
   } = normalizeResumeData(data);
 
   const styles = createStyles(fontFamily);
+  const orderedIds = resolveStepOrder(stepOrder);
+  const margin = parsePageMargin(pageMargin);
 
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
 
@@ -148,8 +154,14 @@ const Template5 = ({ data, previewId }) => {
   const activeEducation = education.filter(e => e.degree || e.school);
   const activeProjects = project.filter(p => p.title);
 
-  const Section = ({ title, children }) => (
-    <div style={styles.sectionBlock}>
+  const Section = ({ title, sectionId, children }) => (
+    <div
+      data-section-id={sectionId}
+      style={{
+        ...styles.sectionBlock,
+        marginBottom: compactSpacing ? "3px" : styles.sectionBlock.marginBottom,
+      }}
+    >
       <div style={styles.sectionHeader}>
         <h2 style={styles.sectionTitle}>{title}</h2>
         <div style={styles.sectionRule} />
@@ -159,7 +171,12 @@ const Template5 = ({ data, previewId }) => {
   );
 
   const DateRow = ({ date, children }) => (
-    <div style={styles.row}>
+    <div
+      style={{
+        ...styles.row,
+        marginBottom: compactSpacing ? "4px" : styles.row.marginBottom,
+      }}
+    >
       <div style={styles.dateCol}>{date}</div>
       <div style={styles.contentCol}>{children}</div>
     </div>
@@ -175,11 +192,147 @@ const Template5 = ({ data, previewId }) => {
     );
   };
 
+  const coreSections = {
+    1: summary ? (
+      <Section key="summary" sectionId="1" title={getSectionTitle(sectionTitles, "summary", "Summary")}>
+        <Description html={summary} />
+      </Section>
+    ) : null,
+    2: activeExperience.length > 0 ? (
+      <Section key="experience" sectionId="2" title={getSectionTitle(sectionTitles, "experience", "Experience")}>
+        {activeExperience.map(exp => {
+          const range = dateRange(exp.startDate, exp.endDate, exp.current);
+          return (
+            <DateRow key={exp.id} date={range}>
+              {exp.company && (
+                <div style={styles.companyRow}>
+                  <span style={styles.companyName}>{exp.company}</span>
+                  {exp.location && (
+                    <span style={styles.locationText}>{exp.location}</span>
+                  )}
+                </div>
+              )}
+              {exp.title && <p style={styles.jobTitle}>{exp.title}</p>}
+              <Description html={exp.description} />
+            </DateRow>
+          );
+        })}
+      </Section>
+    ) : null,
+    3: activeEducation.length > 0 ? (
+      <Section key="education" sectionId="3" title={getSectionTitle(sectionTitles, "education", "Education")}>
+        {activeEducation.map(edu => {
+          const range = dateRange(edu.startDate, edu.graduationDate);
+          return (
+            <DateRow key={edu.id} date={range}>
+              {edu.school && (
+                <div style={styles.companyRow}>
+                  <span style={styles.companyName}>{edu.school}</span>
+                  {edu.location && (
+                    <span style={styles.locationText}>{edu.location}</span>
+                  )}
+                </div>
+              )}
+              {edu.degree && <p style={styles.jobTitle}>{edu.degree}</p>}
+              <Description html={edu.description} />
+            </DateRow>
+          );
+        })}
+      </Section>
+    ) : null,
+    4: skills.filter(s => s.name).length > 0 ? (
+      <Section key="skills" sectionId="4" title={getSectionTitle(sectionTitles, "skills", "Skills")}>
+        <div
+          data-skills-columns={twoColumnSkills ? "2" : "1"}
+          style={{
+            paddingLeft: "102px",
+            ...(twoColumnSkills
+              ? { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", columnGap: "24px", rowGap: "4px" }
+              : {}),
+          }}
+        >
+          {skills.filter(s => s.name).map(skill => {
+            const filled = (skill.level ?? 2) + 1;
+            const levelLabel = [
+              "Beginner", "Intermediate", "Advanced", "Expert"
+            ][skill.level ?? 2];
+
+            return (
+              <div key={skill.id} style={{ marginBottom: "4px" }}>
+                <div style={{
+                  display: "flex",
+                  justifyContent: "space-between"
+                }}>
+                  <span>{skill.name}</span>
+                  {!hideSkillLevel && (
+                    <span style={{ fontSize: "0.75em", color: "#6b7280" }}>
+                      {levelLabel}
+                    </span>
+                  )}
+                </div>
+
+                {!hideSkillLevel && (
+                  <div style={{ display: "flex", gap: "2px", marginTop: "2px" }}>
+                    {[0, 1, 2, 3].map(i => (
+                      <div
+                        key={i}
+                        style={{
+                          flex: 1,
+                          height: "3px",
+                          borderRadius: "9999px",
+                          backgroundColor:
+                            i < filled ? "#1e293b" : "#e2e8f0"
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </Section>
+    ) : null,
+    5: activeProjects.length > 0 ? (
+      <Section key="project" sectionId="5" title={getSectionTitle(sectionTitles, "project", "Projects")}>
+        {activeProjects.map(proj => {
+          const range = dateRange(proj.startDate, proj.endDate, proj.current);
+          return (
+            <DateRow key={proj.id} date={range}>
+              <div style={styles.companyRow}>
+                <span style={styles.companyName}>
+                  {proj.title}
+                  {proj.tech && <span style={{ fontWeight: "normal", fontStyle: "italic" }}> ({proj.tech})</span>}
+                </span>
+                {proj.organization && (
+                  <span style={styles.locationText}>
+                    {proj.organization}
+                  </span>
+                )}
+              </div>
+
+              {proj.url && (
+                <p style={{ ...styles.jobTitle, fontStyle: "normal" }}>
+                  {proj.url}
+                </p>
+              )}
+
+              <Description html={proj.description} />
+            </DateRow>
+          );
+        })}
+      </Section>
+    ) : null,
+  };
+
   return (
     <main
       id={previewId}
+      data-compact={compactSpacing ? "true" : undefined}
       style={{
         ...styles.page,
+        padding: margin ? margin.css : styles.page.padding,
+        lineHeight: compactSpacing ? "1.25" : styles.page.lineHeight,
         fontSize: fontSize ? `${fontSize}px` : styles.page.fontSize
       }}
     >
@@ -199,132 +352,7 @@ const Template5 = ({ data, previewId }) => {
 
       <hr style={styles.headerRule} />
 
-      {summary && (
-        <Section title={getSectionTitle(sectionTitles, "summary", "Summary")}>
-          <Description html={summary} />
-        </Section>
-      )}
-
-      {activeExperience.length > 0 && (
-        <Section title={getSectionTitle(sectionTitles, "experience", "Experience")}>
-          {activeExperience.map(exp => {
-            const range = dateRange(exp.startDate, exp.endDate, exp.current);
-            return (
-              <DateRow key={exp.id} date={range}>
-                {exp.company && (
-                  <div style={styles.companyRow}>
-                    <span style={styles.companyName}>{exp.company}</span>
-                    {exp.location && (
-                      <span style={styles.locationText}>{exp.location}</span>
-                    )}
-                  </div>
-                )}
-                {exp.title && <p style={styles.jobTitle}>{exp.title}</p>}
-                <Description html={exp.description} />
-              </DateRow>
-            );
-          })}
-        </Section>
-      )}
-
-      {activeEducation.length > 0 && (
-        <Section title={getSectionTitle(sectionTitles, "education", "Education")}>
-          {activeEducation.map(edu => {
-            const range = dateRange(edu.startDate, edu.graduationDate);
-            return (
-              <DateRow key={edu.id} date={range}>
-                {edu.school && (
-                  <div style={styles.companyRow}>
-                    <span style={styles.companyName}>{edu.school}</span>
-                    {edu.location && (
-                      <span style={styles.locationText}>{edu.location}</span>
-                    )}
-                  </div>
-                )}
-                {edu.degree && <p style={styles.jobTitle}>{edu.degree}</p>}
-                <Description html={edu.description} />
-              </DateRow>
-            );
-          })}
-        </Section>
-      )}
-
-      {activeProjects.length > 0 && (
-        <Section title={getSectionTitle(sectionTitles, "project", "Projects")}>
-          {activeProjects.map(proj => {
-            const range = dateRange(proj.startDate, proj.endDate, proj.current);
-            return (
-              <DateRow key={proj.id} date={range}>
-                <div style={styles.companyRow}>
-                  <span style={styles.companyName}>
-                    {proj.title}
-                    {proj.tech && <span style={{ fontWeight: "normal", fontStyle: "italic" }}> ({proj.tech})</span>}
-                  </span>
-                  {proj.organization && (
-                    <span style={styles.locationText}>
-                      {proj.organization}
-                    </span>
-                  )}
-                </div>
-
-                {proj.url && (
-                  <p style={{ ...styles.jobTitle, fontStyle: "normal" }}>
-                    {proj.url}
-                  </p>
-                )}
-
-                <Description html={proj.description} />
-              </DateRow>
-            );
-          })}
-        </Section>
-      )}
-
-      {skills.filter(s => s.name).length > 0 && (
-        <Section title={getSectionTitle(sectionTitles, "skills", "Skills")}>
-          <div style={{ paddingLeft: "102px" }}>
-            {skills.filter(s => s.name).map(skill => {
-              const filled = (skill.level ?? 2) + 1;
-              const levelLabel = [
-                "Beginner","Intermediate","Advanced","Expert"
-              ][skill.level ?? 2];
-
-              return (
-                <div key={skill.id} style={{ marginBottom: "4px" }}>
-                  <div style={{
-                    display: "flex",
-                    justifyContent: "space-between"
-                  }}>
-                    <span>{skill.name}</span>
-                    {!hideSkillLevel && (
-                      <span style={{ fontSize: "0.75em", color: "#6b7280" }}>
-                        {levelLabel}
-                      </span>
-                    )}
-                  </div>
-
-                  {!hideSkillLevel && (
-                    <div style={{ display: "flex", gap: "2px", marginTop: "2px" }}>
-                      {[0,1,2,3].map(i => (
-                        <div
-                          key={i}
-                          style={{
-                            flex: 1,
-                            height: "3px",
-                            borderRadius: "9999px",
-                            backgroundColor:
-                              i < filled ? "#1e293b" : "#e2e8f0"
-                          }}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </Section>
-      )}
+      {orderedIds.map((id) => coreSections[id])}
 
       {certifications.filter((c) => c.name).length > 0 && (
         <Section title={getSectionTitle(sectionTitles, "certifications", "Certifications")}>

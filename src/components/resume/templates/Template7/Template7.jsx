@@ -1,6 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
-import { normalizeResumeData, getSectionTitle } from "../../../../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle, resolveStepOrder, parsePageMargin } from "../../../../lib/resumeSchema";
 
 const Template7 = ({ data, accentColor = "#22c55e", previewId }) => {
   const {
@@ -23,10 +23,18 @@ const Template7 = ({ data, accentColor = "#22c55e", previewId }) => {
     fontFamily,
     fontSize,
     sectionTitles,
+    stepOrder,
+    compactSpacing,
+    pageMargin,
+    twoColumnSkills,
   } = normalizeResumeData(data);
 
+  const orderedIds = resolveStepOrder(stepOrder);
+  const margin = parsePageMargin(pageMargin);
+  const secMb = compactSpacing ? "mb-3" : "mb-5";
+
   const SectionTitle = ({ children }) => (
-    <div className="mb-3">
+    <div className={compactSpacing ? "mb-2" : "mb-3"}>
       <h2
         className="text-[1.0833em] font-bold"
         style={{ color: accentColor }}
@@ -39,7 +47,7 @@ const Template7 = ({ data, accentColor = "#22c55e", previewId }) => {
 
   /* date-left + content-right row used by experience & education */
   const TwoColEntry = ({ dateTop, dateBottom, children }) => (
-    <div className="flex gap-5 mb-5">
+    <div className={`flex gap-5 ${compactSpacing ? "mb-3" : "mb-5"}`}>
       {/* left date column */}
       <div className="flex-shrink-0 w-[140px] text-[0.8333em] text-gray-500 leading-snug pt-0.5">
         {dateTop && <div>{dateTop}</div>}
@@ -50,14 +58,141 @@ const Template7 = ({ data, accentColor = "#22c55e", previewId }) => {
     </div>
   );
 
+  const coreSections = {
+    1: summary ? (
+      <section key="summary" data-section-id="1" className={secMb}>
+        <SectionTitle>{getSectionTitle(sectionTitles, "summary", "Summary")}</SectionTitle>
+        <div
+          className="text-[0.9167em] text-gray-700 leading-[1.55] preview"
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
+        />
+      </section>
+    ) : null,
+    2: experience.filter(e => e.title || e.company).length > 0 ? (
+      <section key="experience" data-section-id="2" className={secMb}>
+        <SectionTitle>{getSectionTitle(sectionTitles, "experience", "Professional Experience")}</SectionTitle>
+        {experience.map((exp) => {
+          if (!exp.title && !exp.company) return null;
+          const dateRange = [
+            exp.startDate,
+            exp.startDate && (exp.endDate || exp.current) ? "–" : null,
+            exp.current ? "Present" : exp.endDate,
+          ].filter(Boolean).join(" ");
+          return (
+            <TwoColEntry
+              key={exp.id}
+              dateTop={dateRange}
+              dateBottom={exp.location || ""}
+            >
+              <p className="font-bold text-[1.0833em] text-black">
+                {exp.title}
+                {exp.company && (
+                  <span className="font-normal italic text-gray-500">, {exp.company}</span>
+                )}
+              </p>
+              {exp.description && (
+                <div
+                  className="mt-1 text-[0.9167em] text-gray-700 leading-[1.55] preview"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }}
+                />
+              )}
+            </TwoColEntry>
+          );
+        })}
+      </section>
+    ) : null,
+    3: education.filter(e => e.degree || e.school).length > 0 ? (
+      <section key="education" data-section-id="3" className={secMb}>
+        <SectionTitle>{getSectionTitle(sectionTitles, "education", "Education")}</SectionTitle>
+        {education.map((edu) => {
+          if (!edu.degree && !edu.school) return null;
+          const dateRange = edu.startDate && edu.graduationDate
+            ? `${edu.startDate} – ${edu.graduationDate}`
+            : edu.graduationDate || edu.startDate || "";
+          return (
+            <TwoColEntry
+              key={edu.id}
+              dateTop={dateRange}
+              dateBottom={edu.location || ""}
+            >
+              <p className="font-bold text-[1.0833em] text-black">{edu.degree}</p>
+              {edu.school && (
+                <p className="text-[0.9167em] italic text-gray-600">{edu.school}</p>
+              )}
+              {edu.description && (
+                <div
+                  className="mt-1 text-[0.9167em] text-gray-700 preview"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(edu.description) }}
+                />
+              )}
+            </TwoColEntry>
+          );
+        })}
+      </section>
+    ) : null,
+    4: skills.filter(s => s.name).length > 0 ? (
+      <section key="skills" data-section-id="4" className={secMb}>
+        <SectionTitle>{getSectionTitle(sectionTitles, "skills", "Skills")}</SectionTitle>
+        <div
+          data-skills-columns={twoColumnSkills ? "2" : "3"}
+          className={`grid ${twoColumnSkills ? "grid-cols-2" : "grid-cols-3"} gap-x-4 gap-y-1`}
+        >
+          {skills.filter(s => s.name).map((skill) => (
+            <div key={skill.id} className="flex items-center gap-2 text-[0.9167em] text-gray-700">
+              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: accentColor }} />
+              {skill.name}
+            </div>
+          ))}
+        </div>
+      </section>
+    ) : null,
+    5: project.filter(p => p.title).length > 0 ? (
+      <section key="project" data-section-id="5" className={secMb}>
+        <SectionTitle>{getSectionTitle(sectionTitles, "project", "Projects")}</SectionTitle>
+        {project.map((proj) => {
+          if (!proj.title) return null;
+          const dateRange = [
+            proj.startDate,
+            proj.startDate && (proj.endDate || proj.current) ? "–" : null,
+            proj.current ? "Present" : proj.endDate,
+          ].filter(Boolean).join(" ");
+          return (
+            <TwoColEntry key={proj.id} dateTop={dateRange}>
+              <p className="font-bold text-[1.0833em] text-black">
+                {proj.title}
+                {proj.tech && (
+                  <span className="font-normal italic text-[0.8333em] ml-2 text-gray-500">({proj.tech})</span>
+                )}
+                {proj.url && (
+                  <span className="font-normal text-[0.8333em] ml-2 text-gray-400">{proj.url}</span>
+                )}
+              </p>
+              {proj.organization && (
+                <p className="text-[0.9167em] italic text-gray-600">{proj.organization}</p>
+              )}
+              {proj.description && (
+                <div
+                  className="mt-1 text-[0.9167em] text-gray-700 preview"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(proj.description) }}
+                />
+              )}
+            </TwoColEntry>
+          );
+        })}
+      </section>
+    ) : null,
+  };
+
   return (
     <main
       id={previewId}
+      data-compact={compactSpacing ? "true" : undefined}
       className="w-[794px] min-h-[1123px] mx-auto bg-white text-black"
       style={{
         fontFamily: fontFamily || "'Inter', 'Arial', sans-serif",
         fontSize: fontSize ? `${fontSize}px` : "12px",
-        padding: "44px 52px",
+        padding: margin ? margin.css : "44px 52px",
+        lineHeight: compactSpacing ? 1.35 : undefined,
       }}
     >
       {/* ── HEADER ── */}
@@ -114,101 +249,12 @@ const Template7 = ({ data, accentColor = "#22c55e", previewId }) => {
         </div>
       </header>
 
-      {/* ── SUMMARY ── */}
-      {summary && (
-        <section className="mb-5">
-          <SectionTitle>{getSectionTitle(sectionTitles, "summary", "Summary")}</SectionTitle>
-          <div
-            className="text-[0.9167em] text-gray-700 leading-[1.55] preview"
-            dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
-          />
-        </section>
-      )}
-
-      {/* ── PROFESSIONAL EXPERIENCE ── */}
-      {experience.filter(e => e.title || e.company).length > 0 && (
-        <section className="mb-5">
-          <SectionTitle>{getSectionTitle(sectionTitles, "experience", "Professional Experience")}</SectionTitle>
-          {experience.map((exp) => {
-            if (!exp.title && !exp.company) return null;
-            const dateRange = [
-              exp.startDate,
-              exp.startDate && (exp.endDate || exp.current) ? "–" : null,
-              exp.current ? "Present" : exp.endDate,
-            ].filter(Boolean).join(" ");
-            return (
-              <TwoColEntry
-                key={exp.id}
-                dateTop={dateRange}
-                dateBottom={exp.location || ""}
-              >
-                <p className="font-bold text-[1.0833em] text-black">
-                  {exp.title}
-                  {exp.company && (
-                    <span className="font-normal italic text-gray-500">, {exp.company}</span>
-                  )}
-                </p>
-                {exp.description && (
-                  <div
-                    className="mt-1 text-[0.9167em] text-gray-700 leading-[1.55] preview"
-                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }}
-                  />
-                )}
-              </TwoColEntry>
-            );
-          })}
-        </section>
-      )}
-
-      {/* ── EDUCATION ── */}
-      {education.filter(e => e.degree || e.school).length > 0 && (
-        <section className="mb-5">
-          <SectionTitle>{getSectionTitle(sectionTitles, "education", "Education")}</SectionTitle>
-          {education.map((edu) => {
-            if (!edu.degree && !edu.school) return null;
-            const dateRange = edu.startDate && edu.graduationDate
-              ? `${edu.startDate} – ${edu.graduationDate}`
-              : edu.graduationDate || edu.startDate || "";
-            return (
-              <TwoColEntry
-                key={edu.id}
-                dateTop={dateRange}
-                dateBottom={edu.location || ""}
-              >
-                <p className="font-bold text-[1.0833em] text-black">{edu.degree}</p>
-                {edu.school && (
-                  <p className="text-[0.9167em] italic text-gray-600">{edu.school}</p>
-                )}
-                {edu.description && (
-                  <div
-                    className="mt-1 text-[0.9167em] text-gray-700 preview"
-                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(edu.description) }}
-                  />
-                )}
-              </TwoColEntry>
-            );
-          })}
-        </section>
-      )}
-
-      {/* ── SKILLS ── */}
-      {skills.filter(s => s.name).length > 0 && (
-        <section className="mb-5">
-          <SectionTitle>{getSectionTitle(sectionTitles, "skills", "Skills")}</SectionTitle>
-          <div className="grid grid-cols-3 gap-x-4 gap-y-1">
-            {skills.filter(s => s.name).map((skill) => (
-              <div key={skill.id} className="flex items-center gap-2 text-[0.9167em] text-gray-700">
-                <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: accentColor }} />
-                {skill.name}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* ── ORDERED CORE SECTIONS ── */}
+      {orderedIds.map((id) => coreSections[id])}
 
       {/* ── LANGUAGES ── */}
       {languages.filter((l) => l.name).length > 0 && (
-        <section className="mb-5">
+        <section className={secMb}>
           <SectionTitle>{getSectionTitle(sectionTitles, "languages", "Languages")}</SectionTitle>
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-[0.9167em] text-gray-700">
             {languages.filter((l) => l.name).map((lang, i) => (
@@ -218,43 +264,6 @@ const Template7 = ({ data, accentColor = "#22c55e", previewId }) => {
               </span>
             ))}
           </div>
-        </section>
-      )}
-
-      {/* ── PROJECTS ── */}
-      {project.filter(p => p.title).length > 0 && (
-        <section className="mb-5">
-          <SectionTitle>{getSectionTitle(sectionTitles, "project", "Projects")}</SectionTitle>
-          {project.map((proj) => {
-            if (!proj.title) return null;
-            const dateRange = [
-              proj.startDate,
-              proj.startDate && (proj.endDate || proj.current) ? "–" : null,
-              proj.current ? "Present" : proj.endDate,
-            ].filter(Boolean).join(" ");
-            return (
-              <TwoColEntry key={proj.id} dateTop={dateRange}>
-                <p className="font-bold text-[1.0833em] text-black">
-                  {proj.title}
-                  {proj.tech && (
-                    <span className="font-normal italic text-[0.8333em] ml-2 text-gray-500">({proj.tech})</span>
-                  )}
-                  {proj.url && (
-                    <span className="font-normal text-[0.8333em] ml-2 text-gray-400">{proj.url}</span>
-                  )}
-                </p>
-                {proj.organization && (
-                  <p className="text-[0.9167em] italic text-gray-600">{proj.organization}</p>
-                )}
-                {proj.description && (
-                  <div
-                    className="mt-1 text-[0.9167em] text-gray-700 preview"
-                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(proj.description) }}
-                  />
-                )}
-              </TwoColEntry>
-            );
-          })}
         </section>
       )}
 

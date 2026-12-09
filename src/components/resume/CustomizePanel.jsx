@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from "react";
+import React, { useState, useContext } from "react";
 import { Type, Layout, Check, Lock } from "lucide-react";
 import Template1 from "./templates/Template1/Template1";
 import Template2 from "./templates/Template2/Template2";
@@ -10,6 +10,7 @@ import Template7 from "./templates/Template7/Template7";
 import Template8 from "./templates/Template8/Template8";
 import Template9 from "./templates/Template9/Template9";
 import { ResumeInfoContext } from "../../context/ResumeInfoContext";
+import { PAGE_MARGIN_MAP } from "../../lib/resumeSchema";
 
 // ─── Sample data ──────────────────────────────────────────────────────────────
 const SAMPLE = {
@@ -35,17 +36,17 @@ const SAMPLE = {
   project: [], hideSkillLevel: false, certifications: [], languages: [], volunteer: [], awards: [],
 };
 
-// ─── Templates — supportsColor flags which ones allow accent customization ────
+// ─── Templates — supportsColor / supportsPhoto / supportsTwoColumnSkills ──────
 const TEMPLATES = [
-  { id: "modern",      name: "Classic",     Component: Template1, defaultAccent: "#1e293b", tags: ["ATS"],         supportsColor: false },
-  { id: "sidebar",     name: "Executive",   Component: Template2, defaultAccent: "#f97316", tags: ["Two column"],  supportsColor: true  },
-  { id: "elegant",     name: "Elegant",     Component: Template3, defaultAccent: "#7c3aed", tags: [],              supportsColor: true  },
-  { id: "minimal",     name: "Fresh",       Component: Template4, defaultAccent: "#16a34a", tags: ["ATS"],         supportsColor: true  },
-  { id: "traditional", name: "Traditional", Component: Template5, defaultAccent: "#000000", tags: [],              supportsColor: false },
-  { id: 'impact',      name: 'Impact',      Component: Template6, defaultAccent: '#d4a017', tags: [],              supportsPhoto: false },
-  { id: 'timeline',    name: 'Timeline',    Component: Template7, defaultAccent: '#22c55e', tags: [],              supportsPhoto: false },
-  { id: 'helsinki',    name: 'Helsinki',    Component: Template8, defaultAccent: '#1a1a1a', tags: [],              supportsPhoto: true  },
-  { id: 'academic',    name: 'Academic',    Component: Template9, defaultAccent: '#000000', tags: [],              supportsPhoto: false },
+  { id: "modern",      name: "Classic",     Component: Template1, defaultAccent: "#1e293b", tags: ["ATS"],         supportsColor: false, supportsPhoto: false, supportsTwoColumnSkills: true  },
+  { id: "sidebar",     name: "Executive",   Component: Template2, defaultAccent: "#f97316", tags: ["Two column"],  supportsColor: true,  supportsPhoto: true,  supportsTwoColumnSkills: false },
+  { id: "elegant",     name: "Elegant",     Component: Template3, defaultAccent: "#7c3aed", tags: [],              supportsColor: true,  supportsPhoto: true,  supportsTwoColumnSkills: true  },
+  { id: "minimal",     name: "Fresh",       Component: Template4, defaultAccent: "#16a34a", tags: ["ATS"],         supportsColor: true,  supportsPhoto: false, supportsTwoColumnSkills: true  },
+  { id: "traditional", name: "Traditional", Component: Template5, defaultAccent: "#000000", tags: [],              supportsColor: false, supportsPhoto: false, supportsTwoColumnSkills: true  },
+  { id: "impact",      name: "Impact",      Component: Template6, defaultAccent: "#d4a017", tags: [],              supportsColor: true,  supportsPhoto: false, supportsTwoColumnSkills: true  },
+  { id: "timeline",    name: "Timeline",    Component: Template7, defaultAccent: "#22c55e", tags: [],              supportsColor: true,  supportsPhoto: false, supportsTwoColumnSkills: true  },
+  { id: "helsinki",    name: "Helsinki",    Component: Template8, defaultAccent: "#1a1a1a", tags: ["Two column"],  supportsColor: true,  supportsPhoto: true,  supportsTwoColumnSkills: false },
+  { id: "academic",    name: "Academic",    Component: Template9, defaultAccent: "#000000", tags: [],              supportsColor: true,  supportsPhoto: false, supportsTwoColumnSkills: true  },
 ];
 
 const FILTER_TAGS = ["All", "Two column", "ATS"];
@@ -55,6 +56,10 @@ const ACCENT_PRESETS = {
   sidebar:  ["#f97316", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#1e293b"],
   elegant:  ["#7c3aed", "#2563eb", "#be185d", "#0f766e", "#b45309", "#1e293b"],
   minimal:  ["#16a34a", "#0891b2", "#7c3aed", "#dc2626", "#d97706", "#1e293b"],
+  impact:   ["#d4a017", "#b45309", "#1d4ed8", "#0f766e", "#be123c", "#1e293b"],
+  timeline: ["#22c55e", "#0891b2", "#2563eb", "#7c3aed", "#ea580c", "#1e293b"],
+  helsinki: ["#1a1a1a", "#1e3a8a", "#0f766e", "#7c2d12", "#4c1d95", "#374151"],
+  academic: ["#000000", "#1e293b", "#1e3a8a", "#7f1d1d", "#14532d", "#4c1d95"],
 };
 
 const FONTS = [
@@ -107,13 +112,18 @@ function TabBtn({ active, onClick, label }) {
   );
 }
 
-function Toggle({ on, onClick }) {
+function Toggle({ on, onClick, disabled = false }) {
   return (
-    <button onClick={onClick} className="relative flex-shrink-0 transition-all duration-200"
-      style={{ width: 40, height: 24, borderRadius: 99, backgroundColor: on ? "#f97316" : "#d1d5db", border: "none", cursor: "pointer" }}>
-      <div className="absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all duration-200" style={{ left: on ? 18 : 2 }} />
+    <button onClick={disabled ? undefined : onClick} disabled={disabled} className="relative flex-shrink-0 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed"
+      style={{ width: 40, height: 24, borderRadius: 99, backgroundColor: on && !disabled ? "#f97316" : "#d1d5db", border: "none", cursor: disabled ? "not-allowed" : "pointer" }}>
+      <div className="absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-all duration-200" style={{ left: on && !disabled ? 18 : 2 }} />
     </button>
   );
+}
+
+function marginLabelFromValue(pageMargin) {
+  const entry = Object.entries(PAGE_MARGIN_MAP).find(([, val]) => val === pageMargin);
+  return entry ? entry[0] : "Normal";
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
@@ -121,51 +131,43 @@ export default function CustomizePanel({ selectedId, onSelectTemplate, accentCol
   const { resumeData, setResumeData } = useContext(ResumeInfoContext);
   const [tab, setTab]             = useState("templates");
   const [filter, setFilter]       = useState("All");
-  const [selectedFont, setSelectedFont] = useState(() => {
-    if (!resumeData?.fontFamily) return "arial";
-    const match = FONTS.find(f => f.value === resumeData.fontFamily);
-    return match ? match.id : "arial";
-  });
-  const [selectedSize, setSelectedSize] = useState(() => resumeData?.fontSize || "12");
-  const [margin, setMargin]       = useState("Normal");
-  const [layout, setLayout]       = useState({ hideSkillLevel: false, compactSpacing: false, showPhoto: false, twoColumn: false });
 
+  // Derive customization state directly from resumeData so panel always stays in sync
+  const selectedFont = FONTS.find(f => f.value === resumeData?.fontFamily)?.id || "arial";
+  const selectedSize = String(resumeData?.fontSize || "12");
+  const margin       = marginLabelFromValue(resumeData?.pageMargin);
+  const resolvedShowPhoto =
+    resumeData?.showPhoto !== undefined
+      ? Boolean(resumeData.showPhoto)
+      : Boolean(resumeData?.profilePhoto);
+  const layout = {
+    hideSkillLevel: Boolean(resumeData?.hideSkillLevel),
+    compactSpacing: Boolean(resumeData?.compactSpacing),
+    showPhoto: resolvedShowPhoto,
+    twoColumn: Boolean(resumeData?.twoColumnSkills),
+  };
 
-  // Sync settings from resumeData (important for edit mode where data loads async)
-  useEffect(() => {
-    if (!resumeData?.id) return; // only sync when a real resume is loaded
-    setLayout(prev => ({ ...prev, hideSkillLevel: !!resumeData?.hideSkillLevel }));
-    if (resumeData.fontFamily) {
-      const match = FONTS.find(f => f.value === resumeData.fontFamily);
-      if (match) setSelectedFont(match.id);
-    }
-    if (resumeData.fontSize) {
-      setSelectedSize(resumeData.fontSize);
-    }
-  }, [resumeData?.id]);
-
-  const currentTemplate = TEMPLATES.find(t => t.id === selectedId);
-  const supportsColor   = currentTemplate?.supportsColor ?? false;
-  const presets         = ACCENT_PRESETS[selectedId] || [];
-  const effectiveAccent = accentColor || currentTemplate?.defaultAccent;
+  const currentTemplate         = TEMPLATES.find(t => t.id === selectedId);
+  const supportsColor           = currentTemplate?.supportsColor ?? false;
+  const supportsPhoto           = currentTemplate?.supportsPhoto ?? false;
+  const supportsTwoColumnSkills = currentTemplate?.supportsTwoColumnSkills ?? true;
+  const presets                 = ACCENT_PRESETS[selectedId] || [];
+  const effectiveAccent         = accentColor || currentTemplate?.defaultAccent;
 
   const handleSelectTemplate = (id) => {
-    setResumeData(prev => ({ ...prev, templateId: id}));
-    onSelectTemplate(id);
     const tpl = TEMPLATES.find(t => t.id === id);
-    if (!tpl?.supportsColor) {
-      // Fixed color templates — clear any custom accent
-      onAccentChange(null);
-    } else {
-      // Apply the template's default accent color immediately
-      setResumeData(prev => ({ ...prev, accent: tpl.defaultAccent}));
-      onAccentChange(tpl.defaultAccent);
-    }
+    const nextAccent = tpl?.supportsColor ? tpl.defaultAccent : null;
+    setResumeData(prev => ({
+      ...prev,
+      templateId: id,
+      accentColor: nextAccent,
+    }));
+    onSelectTemplate(id);
+    onAccentChange(nextAccent);
   };
 
   const toggleLayout = (key) => {
     const next = { ...layout, [key]: !layout[key] };
-    setLayout(next);
     // Persist ALL layout flags to resumeData so templates can read them
     setResumeData(prev => ({
       ...prev,
@@ -177,19 +179,15 @@ export default function CustomizePanel({ selectedId, onSelectTemplate, accentCol
   };
 
   const applyFont = (fontId) => {
-    setSelectedFont(fontId);
     setResumeData(prev => ({ ...prev, fontFamily: FONTS.find(f => f.id === fontId)?.value }));
   };
 
   const applySize = (size) => {
-    setSelectedSize(size);
     setResumeData(prev => ({ ...prev, fontSize: size }));
   };
 
   const handleMarginChange = (m) => {
-    setMargin(m);
-    const paddingMap = { Narrow: "32px 40px", Normal: "48px 60px", Wide: "64px 80px" };
-    setResumeData(prev => ({ ...prev, pageMargin: paddingMap[m] }));
+    setResumeData(prev => ({ ...prev, pageMargin: PAGE_MARGIN_MAP[m] }));
   };
 
   const visibleTemplates = filter === "All" ? TEMPLATES : TEMPLATES.filter(t => t.tags.includes(filter));
@@ -340,18 +338,18 @@ export default function CustomizePanel({ selectedId, onSelectTemplate, accentCol
               <p className="text-xs font-bold text-stone-500 uppercase tracking-wider mb-3">Section Options</p>
               <div className="space-y-2">
                 {[
-                  { key: "hideSkillLevel", label: "Hide skill level bars",     desc: "Show only skill names without bars" },
-                  { key: "compactSpacing", label: "Compact spacing",           desc: "Reduce gaps between sections" },
-                  { key: "showPhoto",      label: "Include photo placeholder", desc: "Add a photo area to the header" },
-                  { key: "twoColumn",      label: "Two-column skills",         desc: "Display skills in 2 columns" },
-                ].map(({ key, label, desc }) => (
+                  { key: "hideSkillLevel", label: "Hide skill level bars",     desc: "Show only skill names without bars", supported: true },
+                  { key: "compactSpacing", label: "Compact spacing",           desc: "Reduce gaps between sections",       supported: true },
+                  { key: "showPhoto",      label: "Include photo placeholder", desc: supportsPhoto ? "Add a photo area to the header" : "Not supported by this template", supported: supportsPhoto },
+                  { key: "twoColumn",      label: "Two-column skills",         desc: supportsTwoColumnSkills ? "Display skills in 2 columns" : "Not supported by sidebar templates", supported: supportsTwoColumnSkills },
+                ].map(({ key, label, desc, supported }) => (
                   <div key={key} className="flex items-center justify-between px-4 py-3 rounded-lg border-2 transition-all"
-                    style={{ borderColor: layout[key] ? "#f97316" : "#f3f4f6", backgroundColor: layout[key] ? "#fff7ed" : "white" }}>
+                    style={{ borderColor: supported && layout[key] ? "#f97316" : "#f3f4f6", backgroundColor: supported && layout[key] ? "#fff7ed" : "white", opacity: supported ? 1 : 0.6 }}>
                     <div>
                       <p className="text-sm font-semibold text-stone-800">{label}</p>
                       <p className="text-xs text-stone-400">{desc}</p>
                     </div>
-                    <Toggle on={layout[key]} onClick={() => toggleLayout(key)} />
+                    <Toggle on={layout[key]} disabled={!supported} onClick={() => toggleLayout(key)} />
                   </div>
                 ))}
               </div>

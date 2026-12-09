@@ -64,7 +64,7 @@ const PersonalInfoStep = () => {
 
     const reader = new FileReader();
     reader.onload = (ev) => {
-      setResumeData((prev) => ({ ...prev, profilePhoto: ev.target.result }));
+      setResumeData((prev) => ({ ...prev, profilePhoto: ev.target.result, showPhoto: true }));
     };
     reader.readAsDataURL(file);
 

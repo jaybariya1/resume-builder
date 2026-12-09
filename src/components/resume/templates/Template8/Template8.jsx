@@ -1,6 +1,6 @@
 import React from "react";
 import { sanitizeHtml } from "../../../../lib/sanitizeHtml";
-import { normalizeResumeData, getSectionTitle } from "../../../../lib/resumeSchema";
+import { normalizeResumeData, getSectionTitle, resolveStepOrder, parsePageMargin } from "../../../../lib/resumeSchema";
 
 const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
   const {
@@ -27,7 +27,14 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
     fontSize,
     sectionTitles,
     profilePhoto,
+    stepOrder,
+    compactSpacing,
+    pageMargin,
+    showPhoto,
   } = normalizeResumeData(data);
+
+  const mainOrder = resolveStepOrder(stepOrder, [2, 3, 1, 5]);
+  const margin = parsePageMargin(pageMargin);
 
   const contactItems = [
     email && { icon: "mail", text: email },
@@ -55,7 +62,7 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
   };
 
   const SidebarSection = ({ title, children }) => (
-    <div className="mb-5">
+    <div className={compactSpacing ? "mb-3" : "mb-5"}>
       <div
         className="text-[0.8em] font-black uppercase tracking-[0.15em] mb-2 px-3 py-1.5 text-center"
         style={{ backgroundColor: accentColor, color: "#fff" }}
@@ -66,8 +73,8 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
     </div>
   );
 
-  const MainSection = ({ title, children }) => (
-    <section className="mb-5">
+  const MainSection = ({ title, sectionId, children }) => (
+    <section data-section-id={sectionId} className={compactSpacing ? "mb-3" : "mb-5"}>
       <div className="flex items-center gap-2 mb-2">
         <svg width="14" height="14" viewBox="0 0 24 24" fill={accentColor}>
           <path d="M20 6h-2.18c.07-.44.18-.88.18-1.35C18 2.99 16.5 1.5 14.65 1.5c-1.2 0-2.16.69-2.78 1.76L12 4.2l-.87-2.94C10.51 2.19 9.55 1.5 8.35 1.5 6.5 1.5 5 2.99 5 4.65c0 .47.11.91.18 1.35H3c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h17c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2z"/>
@@ -76,18 +83,123 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
           {title}
         </h2>
       </div>
-      <div className="h-[1px] bg-gray-300 mb-3" />
+      <div className={`h-[1px] bg-gray-300 ${compactSpacing ? "mb-2" : "mb-3"}`} />
       {children}
     </section>
   );
 
+  const mainSections = {
+    1: summary ? (
+      <MainSection key="summary" sectionId="1" title={getSectionTitle(sectionTitles, "summary", "Summary")}>
+        <div
+          className="text-[0.9167em] text-gray-700 leading-[1.6] preview"
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
+        />
+      </MainSection>
+    ) : null,
+    2: experience.filter(e => e.title || e.company).length > 0 ? (
+      <MainSection key="experience" sectionId="2" title={getSectionTitle(sectionTitles, "experience", "Professional Experience")}>
+        <div className={compactSpacing ? "space-y-2.5" : "space-y-4"}>
+          {experience.map((exp) => {
+            if (!exp.title && !exp.company) return null;
+            const dateRange = [
+              exp.startDate,
+              exp.startDate && (exp.endDate || exp.current) ? "–" : null,
+              exp.current ? "Present" : exp.endDate,
+            ].filter(Boolean).join(" ");
+            const loc = exp.location || "";
+            return (
+              <div key={exp.id}>
+                <p className="font-bold text-[1.0833em] text-black">{exp.company || exp.title}</p>
+                <p className="text-[0.9167em] text-gray-600 italic">{exp.title}</p>
+                {(dateRange || loc) && (
+                  <p className="text-[0.8333em] text-gray-500 mt-0.5">
+                    {[dateRange, loc].filter(Boolean).join(" | ")}
+                  </p>
+                )}
+                {exp.description && (
+                  <div
+                    className="mt-1.5 text-[0.9167em] text-gray-700 leading-[1.55] preview"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </MainSection>
+    ) : null,
+    3: education.filter(e => e.degree || e.school).length > 0 ? (
+      <MainSection key="education" sectionId="3" title={getSectionTitle(sectionTitles, "education", "Education")}>
+        <div className={compactSpacing ? "space-y-2" : "space-y-3"}>
+          {education.map((edu) => {
+            if (!edu.degree && !edu.school) return null;
+            const dateRange = edu.startDate && edu.graduationDate
+              ? `${edu.startDate} – ${edu.graduationDate}`
+              : edu.graduationDate || edu.startDate || "";
+            return (
+              <div key={edu.id}>
+                <p className="font-bold text-[1.0833em] text-black">{edu.degree}</p>
+                {edu.school && (
+                  <p className="text-[0.9167em] text-gray-600 italic">{edu.school}</p>
+                )}
+                {dateRange && (
+                  <p className="text-[0.8333em] text-gray-500 mt-0.5">{dateRange}</p>
+                )}
+                {edu.description && (
+                  <div
+                    className="mt-1 text-[0.9167em] text-gray-700 preview"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(edu.description) }}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </MainSection>
+    ) : null,
+    5: project.filter(p => p.title).length > 0 ? (
+      <MainSection key="project" sectionId="5" title={getSectionTitle(sectionTitles, "project", "Projects")}>
+        <div className={compactSpacing ? "space-y-2" : "space-y-3"}>
+          {project.map((proj) => {
+            if (!proj.title) return null;
+            return (
+              <div key={proj.id}>
+                <p className="font-bold text-[1.0833em] text-black">
+                  {proj.title}
+                  {proj.tech && (
+                    <span className="font-normal italic text-[0.8333em] ml-2 text-gray-500">({proj.tech})</span>
+                  )}
+                  {proj.url && (
+                    <span className="font-normal text-[0.8333em] ml-2 text-gray-400">{proj.url}</span>
+                  )}
+                </p>
+                {proj.organization && (
+                  <p className="text-[0.9167em] italic text-gray-600">{proj.organization}</p>
+                )}
+                {proj.description && (
+                  <div
+                    className="mt-1 text-[0.9167em] text-gray-700 preview"
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(proj.description) }}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </MainSection>
+    ) : null,
+  };
+
   return (
     <main
       id={previewId}
+      data-compact={compactSpacing ? "true" : undefined}
       className="w-[794px] min-h-[1123px] mx-auto bg-white text-black flex"
       style={{
         fontFamily: fontFamily || "'Arial', 'Helvetica Neue', sans-serif",
         fontSize: fontSize ? `${fontSize}px` : "12px",
+        lineHeight: compactSpacing ? 1.35 : undefined,
       }}
     >
       {/* ── LEFT SIDEBAR ── */}
@@ -95,20 +207,38 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
         {/* Name block */}
         <div className="px-5 mb-6">
           {/* Profile photo */}
-          {profilePhoto && (
-            <div className="flex justify-center mb-4">
-              <img
-                src={profilePhoto}
-                alt="Profile"
-                style={{
-                  width: "110px",
-                  height: "110px",
-                  objectFit: "cover",
-                  borderRadius: "4px",
-                  border: `2px solid ${accentColor}`,
-                }}
-              />
-            </div>
+          {showPhoto && (
+            profilePhoto ? (
+              <div className="flex justify-center mb-4">
+                <img
+                  src={profilePhoto}
+                  alt="Profile"
+                  style={{
+                    width: "110px",
+                    height: "110px",
+                    objectFit: "cover",
+                    borderRadius: "4px",
+                    border: `2px solid ${accentColor}`,
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="flex justify-center mb-4">
+                <div
+                  data-testid="photo-placeholder"
+                  className="flex items-center justify-center text-[0.75em] uppercase tracking-wider text-gray-400"
+                  style={{
+                    width: "110px",
+                    height: "110px",
+                    borderRadius: "4px",
+                    border: `2px dashed ${accentColor}`,
+                    backgroundColor: "#f3f4f6",
+                  }}
+                >
+                  Photo
+                </div>
+              </div>
+            )
           )}
           <h1 className="text-[1.4167em] font-black leading-snug text-black">
             {firstName} {lastName}
@@ -188,115 +318,12 @@ const Template8 = ({ data, accentColor = "#1a1a1a", previewId }) => {
       </aside>
 
       {/* ── RIGHT MAIN ── */}
-      <div className="flex-1 py-8 px-7">
+      <div
+        className="flex-1 py-8 px-7"
+        style={margin ? { padding: margin.css } : undefined}
+      >
+        {mainOrder.map((id) => mainSections[id])}
 
-        {/* Professional Experience */}
-        {experience.filter(e => e.title || e.company).length > 0 && (
-          <MainSection title={getSectionTitle(sectionTitles, "experience", "Professional Experience")}>
-            <div className="space-y-4">
-              {experience.map((exp) => {
-                if (!exp.title && !exp.company) return null;
-                const dateRange = [
-                  exp.startDate,
-                  exp.startDate && (exp.endDate || exp.current) ? "–" : null,
-                  exp.current ? "Present" : exp.endDate,
-                ].filter(Boolean).join(" ");
-                const loc = exp.location || "";
-                return (
-                  <div key={exp.id}>
-                    <p className="font-bold text-[1.0833em] text-black">{exp.company || exp.title}</p>
-                    <p className="text-[0.9167em] text-gray-600 italic">{exp.title}</p>
-                    {(dateRange || loc) && (
-                      <p className="text-[0.8333em] text-gray-500 mt-0.5">
-                        {[dateRange, loc].filter(Boolean).join(" | ")}
-                      </p>
-                    )}
-                    {exp.description && (
-                      <div
-                        className="mt-1.5 text-[0.9167em] text-gray-700 leading-[1.55] preview"
-                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </MainSection>
-        )}
-
-        {/* Education */}
-        {education.filter(e => e.degree || e.school).length > 0 && (
-          <MainSection title={getSectionTitle(sectionTitles, "education", "Education")}>
-            <div className="space-y-3">
-              {education.map((edu) => {
-                if (!edu.degree && !edu.school) return null;
-                const dateRange = edu.startDate && edu.graduationDate
-                  ? `${edu.startDate} – ${edu.graduationDate}`
-                  : edu.graduationDate || edu.startDate || "";
-                return (
-                  <div key={edu.id}>
-                    <p className="font-bold text-[1.0833em] text-black">{edu.degree}</p>
-                    {edu.school && (
-                      <p className="text-[0.9167em] text-gray-600 italic">{edu.school}</p>
-                    )}
-                    {dateRange && (
-                      <p className="text-[0.8333em] text-gray-500 mt-0.5">{dateRange}</p>
-                    )}
-                    {edu.description && (
-                      <div
-                        className="mt-1 text-[0.9167em] text-gray-700 preview"
-                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(edu.description) }}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </MainSection>
-        )}
-
-        {/* Summary */}
-        {summary && (
-          <MainSection title={getSectionTitle(sectionTitles, "summary", "Summary")}>
-            <div
-              className="text-[0.9167em] text-gray-700 leading-[1.6] preview"
-              dangerouslySetInnerHTML={{ __html: sanitizeHtml(summary) }}
-            />
-          </MainSection>
-        )}
-
-        {/* Projects */}
-        {project.filter(p => p.title).length > 0 && (
-          <MainSection title={getSectionTitle(sectionTitles, "project", "Projects")}>
-            <div className="space-y-3">
-              {project.map((proj) => {
-                if (!proj.title) return null;
-                return (
-                  <div key={proj.id}>
-                    <p className="font-bold text-[1.0833em] text-black">
-                      {proj.title}
-                      {proj.tech && (
-                        <span className="font-normal italic text-[0.8333em] ml-2 text-gray-500">({proj.tech})</span>
-                      )}
-                      {proj.url && (
-                        <span className="font-normal text-[0.8333em] ml-2 text-gray-400">{proj.url}</span>
-                      )}
-                    </p>
-                    {proj.organization && (
-                      <p className="text-[0.9167em] italic text-gray-600">{proj.organization}</p>
-                    )}
-                    {proj.description && (
-                      <div
-                        className="mt-1 text-[0.9167em] text-gray-700 preview"
-                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(proj.description) }}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </MainSection>
-        )}
         {/* Volunteer */}
         {volunteer.filter((v) => v.role || v.organization).length > 0 && (
           <MainSection title={getSectionTitle(sectionTitles, "volunteer", "Volunteer")}>
