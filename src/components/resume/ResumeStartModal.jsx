@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { ResumeInfoContext } from "../../context/ResumeInfoContext";
 import { supabase } from "../../lib/supabaseClient";
+import { extractTextFromPDF } from "../../utils/pdfExtractor";
 
 // ─── Option definitions ───────────────────────────────────────────────────────
 const OPTIONS = [
@@ -39,32 +40,6 @@ const OPTIONS = [
     iconStyle: "bg-[#0077b5]",
   },
 ];
-
-// ─── Helper: extract text from PDF using pdf.js CDN ──────────────────────────
-async function extractPdfText(file) {
-  // Load pdf.js from CDN dynamically
-  if (!window.pdfjsLib) {
-    await new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
-      script.onload = resolve;
-      script.onerror = reject;
-      document.head.appendChild(script);
-    });
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  }
-
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  let fullText = "";
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    fullText += content.items.map((item) => item.str).join(" ") + "\n";
-  }
-  return fullText;
-}
 
 // ─── Helper: call Supabase AI edge function ───────────────────────────────────
 async function callAIParser(type, payload) {
@@ -182,7 +157,7 @@ export default function ResumeStartModal({ onSelect, onClose }) {
     setStatus("loading");
     setErrorMsg("");
     try {
-      const text = await extractPdfText(file);
+      const text = await extractTextFromPDF(file);
       const parsed = await callAIParser("parse_resume", { resumeText: text });
       setParsedData(parsed);
       setStatus("success");

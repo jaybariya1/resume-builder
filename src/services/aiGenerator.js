@@ -20,28 +20,58 @@ async function callAI(type, payload = {}) {
   return data.data;
 }
 
-/** Generate a professional summary. Returns plain text. */
-export async function generateSummary({ role, firstName, lastName, skills, experience }) {
+/** Generate or improve a professional summary. Returns plain text/HTML. */
+export async function generateSummary({
+  role,
+  firstName,
+  lastName,
+  skills,
+  experience,
+  currentText,
+  userPrompt,
+  mode,
+}) {
   if (!role) return "Please enter a Job Title / Role first.";
-  return await callAI("summary", { role, firstName, lastName, skills, experience });
+  const payload = { role, firstName, lastName, skills, experience };
+  if (currentText !== undefined) payload.currentText = currentText;
+  if (userPrompt !== undefined) payload.userPrompt = userPrompt;
+  if (mode !== undefined) payload.mode = mode;
+  return await callAI("summary", payload);
 }
 
 /** Generate experience bullet points. Returns HTML string. */
-export async function generateExperienceBullets({ jobTitle, company, skills, currentText }) {
+export async function generateExperienceBullets({
+  jobTitle,
+  company,
+  skills,
+  currentText,
+  userPrompt,
+}) {
   if (!jobTitle && !company) return null;
-  return await callAI("experience", { jobTitle, company, skills, currentText });
+  const payload = { jobTitle, company, skills, currentText };
+  if (userPrompt !== undefined) payload.userPrompt = userPrompt;
+  return await callAI("experience", payload);
 }
 
 /** Improve existing experience bullets. Returns HTML string. */
-export async function improveExperience({ jobTitle, currentText }) {
+export async function improveExperience({ jobTitle, currentText, userPrompt }) {
   if (!currentText) return null;
-  return await callAI("improve_experience", { jobTitle, currentText });
+  const payload = { jobTitle, currentText };
+  if (userPrompt !== undefined) payload.userPrompt = userPrompt;
+  return await callAI("improve_experience", payload);
 }
 
 /** Generate project description bullets. Returns HTML string. */
-export async function generateProjectDescription({ projectTitle, projectTech, currentText }) {
+export async function generateProjectDescription({
+  projectTitle,
+  projectTech,
+  currentText,
+  userPrompt,
+}) {
   if (!projectTitle) return null;
-  return await callAI("project", { projectTitle, projectTech, currentText });
+  const payload = { projectTitle, projectTech, currentText };
+  if (userPrompt !== undefined) payload.userPrompt = userPrompt;
+  return await callAI("project", payload);
 }
 
 /** Suggest skills for a role. Returns string[]. */
@@ -57,17 +87,36 @@ export async function suggestJobTitles({ skills, experience }) {
 
 /** Legacy wrapper for backwards compatibility */
 export async function generateContent({ type, input = {} }) {
-  const { role, firstName, lastName, skills, experience, education } = input;
+  const {
+    role,
+    firstName,
+    lastName,
+    skills,
+    experience,
+    currentText,
+    userPrompt,
+    mode,
+  } = input;
   if (!role) return "Please enter a Job Title / Role first.";
   if (type === "summary") {
-    return await generateSummary({ role, firstName, lastName, skills, experience });
+    return await generateSummary({
+      role,
+      firstName,
+      lastName,
+      skills,
+      experience,
+      currentText,
+      userPrompt,
+      mode,
+    });
   }
   if (type === "description") {
     return await generateExperienceBullets({
       jobTitle: role,
       company: input.company || "",
       skills,
-      currentText: education || "",
+      currentText: typeof currentText === "string" ? currentText : "",
+      userPrompt,
     });
   }
   throw new Error(`Unknown generation type: ${type}`);

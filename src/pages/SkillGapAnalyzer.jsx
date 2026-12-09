@@ -572,7 +572,7 @@ export default function SkillGapAnalyzer() {
       setParsedResume(parsed);
       setStep(2);
     } catch (e) {
-      setError("Failed to parse resume. Please try again.");
+      setError(e?.message || "Failed to parse resume. Please try again.");
     } finally {
       setLoading(false);
     }

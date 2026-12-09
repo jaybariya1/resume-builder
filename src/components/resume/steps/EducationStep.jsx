@@ -5,7 +5,7 @@ import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { Plus, Trash, GraduationCap, GripVertical, Sparkles, ChevronUp } from "lucide-react";
 import RichTextEditor from "../TextEditor";
-import { generateContent } from "../../../services/aiGenerator";
+import { generateExperienceBullets, improveExperience } from "../../../services/aiGenerator";
 import { useDragSort } from "../../../hooks/useDragSort";
 import { useScrollContext } from "../../../context/ScrollContext";
 
@@ -46,11 +46,35 @@ const EducationStep = () => {
   const toggleCollapse = (id) =>
     setCollapsed(prev => ({ ...prev, [id]: !prev[id] }));
 
-  const handleGenerate = async (id, type, input) => {
+  const handleGenerate = async (edu) => {
+    const contextTitle = edu.degree || resumeData.role || "";
+    const school = edu.school || "";
+    if (!contextTitle && !school) return;
+
+    const currentText = typeof edu.description === "string" ? edu.description : "";
+    const educationHint =
+      "Write concise resume bullet points tailored to this education entry (relevant coursework, academic honors, projects, or achievements).";
+
     try {
       setIsGenerating(true);
-      const content = await generateContent({ type, input });
-      updateEducation(id, "description", content);
+      const content = currentText.trim()
+        ? await improveExperience({
+            jobTitle: [contextTitle, school].filter(Boolean).join(" at "),
+            currentText,
+            userPrompt: educationHint,
+          })
+        : await generateExperienceBullets({
+            jobTitle: contextTitle,
+            company: school,
+            skills: resumeData.skills,
+            currentText: "",
+            userPrompt: educationHint,
+          });
+      if (content) {
+        updateEducation(edu.id, "description", content);
+      }
+    } catch (err) {
+      console.error("[EducationStep] AI generation failed:", err);
     } finally {
       setIsGenerating(false);
     }
@@ -142,9 +166,10 @@ const EducationStep = () => {
                   <div className="flex items-center justify-between mb-2">
                     <Label className="text-xs">Description</Label>
                     <Button
-                      onClick={() => handleGenerate(edu.id, "description", { role: resumeData.role, education: resumeData.education })}
+                      onClick={() => handleGenerate(edu)}
+                      disabled={!edu.degree && !edu.school && !resumeData.role}
                       size="sm"
-                      className="h-7 text-xs gap-1.5 bg-gradient-to-r from-orange-500 to-red-500 text-white border-0 hover:from-orange-600 hover:to-red-600"
+                      className="h-7 text-xs gap-1.5 bg-gradient-to-r from-orange-500 to-red-500 text-white border-0 hover:from-orange-600 hover:to-red-600 disabled:opacity-50"
                     >
                       <Sparkles className="w-3 h-3" /> AI Optimize
                     </Button>

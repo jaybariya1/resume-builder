@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabaseClient";
+import { extractTextFromPDF as extractPdfText } from "../utils/pdfExtractor";
 
 async function callAI(prompt) {
   const { data, error } = await supabase.functions.invoke("analysis-ai", {
@@ -135,39 +136,10 @@ Return ONLY a valid JSON object with no markdown, no backticks, no explanation:
 }
 
 /**
- * Extract text from PDF using FileReader + basic text extraction
+ * Extract text from PDF using shared pdfjs-dist extractor
  */
 export async function extractTextFromPDF(file) {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const buffer = e.target.result;
-      const bytes = new Uint8Array(buffer);
-      let text = "";
-      let i = 0;
-      while (i < bytes.length) {
-        if (bytes[i] === 0x28) {
-          i++;
-          while (i < bytes.length && bytes[i] !== 0x29) {
-            if (bytes[i] >= 32 && bytes[i] < 127) {
-              text += String.fromCharCode(bytes[i]);
-            } else if (bytes[i] === 13 || bytes[i] === 10) {
-              text += " ";
-            }
-            i++;
-          }
-          text += " ";
-        }
-        i++;
-      }
-      const cleaned = text
-        .replace(/[^\x20-\x7E\n]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-      resolve(cleaned.length > 100 ? cleaned : "PDF text extraction limited. Skills detected from filename.");
-    };
-    reader.readAsArrayBuffer(file);
-  });
+  return extractPdfText(file);
 }
 
 /**
