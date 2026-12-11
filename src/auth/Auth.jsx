@@ -1,12 +1,12 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   User, Mail, Lock, Eye, EyeOff, ArrowLeft,
-  Github, Chrome, Sparkles, Zap,
+  Github, Sparkles, Zap,
   ArrowRight, ShieldCheck,
-  ChromeIcon,
 } from "lucide-react";
 import { supabase } from "../lib/supabaseClient.js";
-import { href, useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
 
 
 const GoogleIcon = () => (
@@ -44,7 +44,11 @@ function PasswordStrength({ password }) {
 }
 
 export default function Auth() {
+  const [searchParams] = useSearchParams();
+  const initialMode = searchParams.get("mode") === "forgot" ? "forgot" : "signin";
   const [isSignUp, setIsSignUp] = useState(false);
+  const [isForgot, setIsForgot] = useState(initialMode === "forgot");
+  const [resetSent, setResetSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
@@ -52,6 +56,13 @@ export default function Auth() {
   const [errors, setErrors] = useState({});
   const [signUpSuccess, setSignUpSuccess] = useState(false);
   const navigate = useNavigate();
+  const auth = useAuth();
+
+  useEffect(() => {
+    if (auth?.isRecovery) {
+      navigate("/reset-password", { replace: true });
+    }
+  }, [auth?.isRecovery, navigate]);
 
   const update = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -110,8 +121,46 @@ export default function Auth() {
     }
   };
 
+  const handleForgotSubmit = async (evt) => {
+    evt.preventDefault();
+    const e = {};
+    const trimmedEmail = formData.email.trim();
+    if (!trimmedEmail) e.email = "Email is required";
+    else if (!/\S+@\S+\.\S+/.test(trimmedEmail)) e.email = "Enter a valid email";
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
+
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      setResetSent(true);
+    } catch (err) {
+      setErrors({ general: err.message || "Unable to send reset link. Please try again." });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const openForgotMode = () => {
+    setIsForgot(true);
+    setResetSent(false);
+    setErrors({});
+  };
+
+  const backToSignIn = () => {
+    setIsForgot(false);
+    setResetSent(false);
+    setIsSignUp(false);
+    setErrors({});
+  };
+
   const switchMode = () => {
     setIsSignUp(v => !v);
+    setIsForgot(false);
+    setResetSent(false);
     setFormData({ name: "", email: "", password: "", confirmPassword: "" });
     setErrors({});
   };
@@ -148,8 +197,8 @@ export default function Auth() {
       <div className="auth-topbar">
         <button onClick={() => navigate("/")} className="auth-logo">
           <div className="auth-logo-icon"><Zap size={16} color="#fff" /></div>
-          <span className="auth-logo-text">ResumeAI</span>
-          <span className="auth-logo-badge">PRO</span>
+          <span className="auth-logo-text">SkillSync</span>
+          <span className="auth-logo-badge">AI</span>
         </button>
         <button onClick={() => navigate("/")} className="auth-back-btn">
           <ArrowLeft size={14} /> Back to home
@@ -158,6 +207,72 @@ export default function Auth() {
 
       {/* Centered form */}
       <div className="auth-form-area">
+        {isForgot ? (
+          <div className="auth-form-card auth-card-enter">
+            {resetSent ? (
+              <div className="auth-success-card" style={{ padding: "40px 32px" }}>
+                <div className="auth-success-icon"><Mail size={26} color="#fff" /></div>
+                <span className="auth-success-badge">Reset link sent</span>
+                <h2 className="auth-success-title">Check your email</h2>
+                <p className="auth-success-body">
+                  If an account exists for{" "}
+                  <strong style={{ color: "#f97316" }}>{formData.email.trim()}</strong>, we&apos;ve sent a password reset link. Check your inbox and spam folder.
+                </p>
+                <button type="button" onClick={backToSignIn} className="auth-primary-btn">
+                  Back to Sign In <ArrowRight size={16} />
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="auth-form-heading">
+                  <h2 className="auth-form-title">Reset your password</h2>
+                  <p className="auth-form-subtitle">
+                    Enter your email address and we&apos;ll send you a link to reset your password.
+                  </p>
+                </div>
+
+                {errors.general && (
+                  <div className="auth-error-banner">
+                    <ShieldCheck size={14} /> {errors.general}
+                  </div>
+                )}
+
+                <form onSubmit={handleForgotSubmit} className="auth-form">
+                  <div className="auth-field">
+                    <label className="auth-label">Email address</label>
+                    <div className="auth-input-wrap">
+                      <Mail size={15} color={errors.email ? "#ef4444" : "#d97706"} className="auth-input-icon" />
+                      <input
+                        type="email"
+                        placeholder="jane@example.com"
+                        value={formData.email}
+                        onChange={e => update("email", e.target.value)}
+                        disabled={isLoading}
+                        className={inputCls(errors.email)}
+                      />
+                    </div>
+                    {errors.email && <p className="auth-field-error">{errors.email}</p>}
+                  </div>
+
+                  <button type="submit" disabled={isLoading} className="auth-submit-btn">
+                    {isLoading ? (
+                      <><div className="auth-spinner" />Sending reset link…</>
+                    ) : (
+                      <>Send reset link<ArrowRight size={16} /></>
+                    )}
+                  </button>
+                </form>
+
+                <p className="auth-toggle-text">
+                  Remember your password?{" "}
+                  <button type="button" onClick={backToSignIn} disabled={isLoading} className="auth-toggle-link">
+                    Back to Sign In
+                  </button>
+                </p>
+              </>
+            )}
+          </div>
+        ) : (
         <div className="auth-form-card auth-card-enter">
 
           {/* Mode tabs */}
@@ -238,7 +353,7 @@ export default function Auth() {
             <div className="auth-field">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <label className="auth-label">Password</label>
-                {!isSignUp && <button type="button" className="auth-forgot">Forgot password?</button>}
+                {!isSignUp && <button type="button" onClick={openForgotMode} className="auth-forgot">Forgot password?</button>}
               </div>
               <div className="auth-input-wrap">
                 <Lock size={15} color={errors.password ? "#ef4444" : "#d97706"} className="auth-input-icon" />
@@ -294,6 +409,7 @@ export default function Auth() {
           </div>
 
         </div>
+        )}
       </div>
     </div>
   );

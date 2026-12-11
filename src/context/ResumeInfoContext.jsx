@@ -1,19 +1,10 @@
-import React, { createContext, useState, useEffect, useRef } from "react";
+import React, { createContext, useState, useEffect } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { buildPayload, rowToResumeData } from "../lib/resumePayload";
 
 export const ResumeInfoContext = createContext();
 
 const LOCAL_DRAFT_KEY = "resume_draft";
-
-// Fields that live as top-level DB columns (not inside the content blob)
-const COLUMN_FIELDS = [
-  "id", "title", "full_name", "firstName", "lastName",
-  "role", "email",
-  "templateId", "accentColor",
-  "stepOrder", "sectionTitles", "hideSkillLevel",
-  "profilePhoto",
-];
 
 export const ResumeInfoProvider = ({ children }) => {
   const [resumeData, setResumeData] = useState({
@@ -81,6 +72,7 @@ export const ResumeInfoProvider = ({ children }) => {
         .from("resumes")
         .update(payload)
         .eq("id", resumeId)
+        .eq("user_id", user.id)
         .select("id")
         .single();
     } else {
@@ -107,18 +99,29 @@ export const ResumeInfoProvider = ({ children }) => {
   // ── loadResumeById ───────────────────────────────────────────────────────
   const loadResumeById = async (resumeId) => {
     setLoading(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      setLoading(false);
+      return null;
+    }
+
     const { data, error } = await supabase
       .from("resumes")
       .select("*")
       .eq("id", resumeId)
+      .eq("user_id", user.id)
       .single();
 
-    if (error) {
+    if (error || !data) {
       console.error("Failed to load resume:", error);
-    } else {
-      setResumeData(rowToResumeData(data));
+      setLoading(false);
+      return null;
     }
+
+    const normalized = rowToResumeData(data);
+    setResumeData(normalized);
     setLoading(false);
+    return normalized;
   };
 
   return (

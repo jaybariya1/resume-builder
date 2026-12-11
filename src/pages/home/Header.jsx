@@ -28,8 +28,6 @@ export default function Header() {
 
   const onSignOut = async () => {
     await supabase.auth.signOut();
-    localStorage.removeItem("auth_session");
-    localStorage.removeItem("auth_user");
     setIsMenuOpen(false);
     navigate("/");
   };

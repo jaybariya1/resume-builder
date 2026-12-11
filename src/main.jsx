@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import App from "./App.jsx";
 import Home from "./index.jsx";
 import Auth from "./auth/Auth.jsx";
+import ResetPassword from "./auth/ResetPassword.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import CreateResume from "./pages/CreateResume.jsx";
 import SkillGapAnalyzer from "./pages/SkillGapAnalyzer.jsx";
@@ -18,6 +19,7 @@ const router = createBrowserRouter([
     children: [
       { path: "/", element: <Home /> },
       { path: "/auth", element: <Auth /> },
+      { path: "/reset-password", element: <ResetPassword /> },
       {
         element: <ProtectedRoute />,
         children: [

@@ -288,7 +288,7 @@ export default function ResumeEditor({ mode }) {
   const [searchParams] = useSearchParams();
   const templateId =searchParams.get("template");
 
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { resumeData, setResumeData, saveResume, loadResumeById } =
     useContext(ResumeInfoContext);
 
@@ -353,7 +353,8 @@ export default function ResumeEditor({ mode }) {
 
   // ── user display ─────────────────────────────────────────────────────────
   const displayName =
-    user?.user_metadata?.name || user?.email?.split("@")[0] || "User";
+    profile?.full_name || user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split("@")[0] || "User";
+  const avatarUrl = profile?.avatar_url || user?.user_metadata?.avatar_url || "";
   const initials = displayName
     .split(" ")
     .map((n) => n[0])
@@ -799,8 +800,12 @@ export default function ResumeEditor({ mode }) {
                   onClick={() => setShowUserMenu((v) => !v)}
                   className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-lg hover:bg-[#fff7ed] transition-colors"
                 >
-                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-400 to-red-500 flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0">
-                    {initials}
+                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-400 to-red-500 flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0 overflow-hidden">
+                    {avatarUrl ? (
+                      <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                    ) : (
+                      initials
+                    )}
                   </div>
                   <span className="text-sm font-medium text-stone-700 hidden sm:block max-w-[100px] truncate">
                     {displayName}

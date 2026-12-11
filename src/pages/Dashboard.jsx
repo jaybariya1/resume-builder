@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -10,6 +10,7 @@ import {
   Clock, ChevronRight, Zap,
 } from "lucide-react";
 import { loadSkillGapAnalyses } from "../services/skillGapAnalyzer";
+import { filterAndSortResumes, RESUME_FILTER_OPTIONS } from "../lib/dashboardUtils";
 import { template } from "lodash";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -184,7 +185,7 @@ function ResumeCard({ resume, onEdit, onDelete, onDuplicate }) {
         {/* Action list */}
         <div className="space-y-2" onClick={e => e.stopPropagation()}>
 
-          {/* Download PDF */}
+          {/* Open & Export */}
           <button
             className="flex items-center gap-2.5 text-md text-gray-700 hover:text-orange-600 transition-colors w-full text-left"
             onClick={() => onEdit(resume.id)}
@@ -192,7 +193,7 @@ function ResumeCard({ resume, onEdit, onDelete, onDuplicate }) {
             <div className="w-7 h-7  flex items-center justify-center flex-shrink-0">
               <Download className="h-4.5 w-4.5 text-orange-500" />
             </div>
-            Download PDF
+            Open & Export
           </button>
 
           {/* Copy */}
@@ -378,10 +379,25 @@ export default function Dashboard() {
   const [resumes, setResumes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [filterMode, setFilterMode] = useState("all");
+  const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [skillGapAnalyses, setSkillGapAnalyses] = useState([]);
   const [loadingAnalyses, setLoadingAnalyses] = useState(true);
-  const { user } = useAuth();
+  const filterMenuRef = useRef(null);
+  const skillGapSectionRef = useRef(null);
+  const { user, profile } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!showFilterMenu) return;
+    const handler = (e) => {
+      if (filterMenuRef.current && !filterMenuRef.current.contains(e.target)) {
+        setShowFilterMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [showFilterMenu]);
 
   useEffect(() => { fetchResumes(); }, []);
   useEffect(() => {
@@ -445,14 +461,18 @@ export default function Dashboard() {
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
-    localStorage.removeItem("auth_session");
-    localStorage.removeItem("auth_user");
     navigate("/");
+  };
+
+  const handleHistoryClick = () => {
+    skillGapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   // Derived
   const userMeta = user?.user_metadata || {};
-  const displayName = userMeta.full_name || userMeta.name || user?.email?.split("@")[0] || "there";
+  const displayName =
+    profile?.full_name || userMeta.full_name || userMeta.name || user?.email?.split("@")[0] || "there";
+  const avatarUrl = profile?.avatar_url || userMeta.avatar_url || "";
   const firstName = displayName.split(" ")[0];
   const initials = displayName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
   const hour = new Date().getHours();
@@ -460,11 +480,9 @@ export default function Dashboard() {
   const avgCompleteness = resumes.length > 0
     ? Math.round(resumes.reduce((s, r) => s + completeness(r), 0) / resumes.length)
     : 0;
-  const filtered = resumes.filter(r =>
-    (r.title || "").toLowerCase().includes(search.toLowerCase()) ||
-    (r.role   || "").toLowerCase().includes(search.toLowerCase()) ||
-    (r.full_name || "").toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = filterAndSortResumes(resumes, { search, filterMode });
+  const activeFilterLabel =
+    RESUME_FILTER_OPTIONS.find((opt) => opt.id === filterMode)?.label || "All Resumes";
 
   if (loading) {
     return (
@@ -508,7 +526,8 @@ export default function Dashboard() {
             {/* Right */}
             <div className="flex items-center gap-3 flex-shrink-0 ml-auto">
               <button
-                onClick={() => {}}
+                type="button"
+                onClick={handleHistoryClick}
                 className="text-sm text-gray-600 hover:text-gray-900 hidden sm:block transition-colors"
               >
                 History
@@ -530,9 +549,13 @@ export default function Dashboard() {
               <button
                 onClick={handleSignOut}
                 title={`Sign out (${user?.email})`}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-colors flex-shrink-0"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-colors flex-shrink-0 overflow-hidden"
               >
-                {initials}
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
+                ) : (
+                  initials
+                )}
               </button>
             </div>
           </div>
@@ -589,10 +612,43 @@ export default function Dashboard() {
         <div>
           <div className="flex items-center justify-between mb-5">
             <h2 className="text-base font-semibold text-lg text-gray-900">My Resumes</h2>
-            <button className="flex items-center gap-1.5 text-sm text-gray-600 border border-gray-200 rounded-lg px-3 py-1.5 bg-white hover:border-gray-300 transition-colors">
-              All Resumes
-              <ChevronDown className="h-3.5 w-3.5" />
-            </button>
+            <div className="relative" ref={filterMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowFilterMenu((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={showFilterMenu}
+                className="flex items-center gap-1.5 text-sm text-gray-600 border border-gray-200 rounded-lg px-3 py-1.5 bg-white hover:border-gray-300 transition-colors"
+              >
+                {activeFilterLabel}
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showFilterMenu ? "rotate-180" : ""}`} />
+              </button>
+              {showFilterMenu && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-1.5 w-44 rounded-lg border border-gray-200 bg-white shadow-lg py-1 z-30"
+                >
+                  {RESUME_FILTER_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setFilterMode(opt.id);
+                        setShowFilterMenu(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 text-sm transition-colors ${
+                        filterMode === opt.id
+                          ? "bg-orange-50 text-orange-600 font-semibold"
+                          : "text-gray-700 hover:bg-gray-50"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Empty state */}
@@ -638,7 +694,7 @@ export default function Dashboard() {
         </div>
 
         {/* ── SKILL GAP ANALYSES ── */}
-        <div className="mt-10">
+        <div id="skill-gap-history" ref={skillGapSectionRef} className="mt-10 scroll-mt-20">
           <div className="flex items-center justify-between mb-5">
             <div>
               <h2 className="text-base font-semibold text-lg text-gray-900">Skill Gap Analyses</h2>
