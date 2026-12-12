@@ -1,142 +1,38 @@
 import { supabase } from "../lib/supabaseClient";
 import { extractTextFromPDF as extractPdfText } from "../utils/pdfExtractor";
-
-async function callAI(prompt) {
-  const { data, error } = await supabase.functions.invoke("analysis-ai", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ prompt }),
-  });
-
-  if (error) {
-    console.error(`[AI] Error calling ai:`, error);
-    throw new Error(error.message || "AI generation failed");
-  }
-
-  if (!data?.success) {
-    throw new Error(data?.error || "AI returned an unsuccessful response");
-  }
-
-  console.log("[AI] Raw response:", data);
-
-  console.log("[AI] ddd response:", data?.data?.content?.[0]?.text);
-
-  // Edge function returns { success: true, response: "<json string>", ...geminiMeta }
-  if (typeof data?.response === "string" && data.response.length > 0) {
-    return data.response;
-  }
-
-  // Gemini full object format: candidates[0].content.parts[0].text
-  const geminiText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (geminiText) return geminiText;
-
-  // Anthropic-style format fallback
-  if (data?.content?.[0]?.text) return data.content[0].text;
-
-  throw new Error("Could not extract text from AI response");
-}
+import { apiPost } from "./apiClient";
 
 /**
- * Parse resume text using AI → structured data
+ * Parse a resume PDF file or plain resume text using the Express backend
+ * (`POST /api/ai/parse-resume`, format="skill_gap").
  */
-export async function parseResumeWithAI(resumeText) {
-  const prompt = `Extract structured information from this resume text. Return ONLY a valid JSON object with no markdown, no explanation, no backticks.
-
-Resume text:
-${resumeText.slice(0, 4000)}
-
-Return this exact JSON structure:
-{
-  "name": "full name or empty string",
-  "role": "current/target job title or empty string",
-  "skills": ["skill1", "skill2", "skill3"],
-  "experience_years": 0,
-  "experience": [{"title": "", "company": "", "duration": ""}],
-  "education": [{"degree": "", "institution": ""}],
-  "summary": "brief professional summary"
-}`;
-
-  const raw = await callAI(prompt);
-  try {
-    const clean = raw.replace(/```json|```/g, "").trim();
-    return JSON.parse(clean);
-  } catch {
-    return { skills: [], experience: [], education: [], name: "", role: "", experience_years: 0, summary: "" };
+export async function parseResumeWithAI(input) {
+  if (typeof Blob !== "undefined" && input instanceof Blob) {
+    const formData = new FormData();
+    formData.append("file", input, input.name || "resume.pdf");
+    formData.append("format", "skill_gap");
+    return await apiPost("/api/ai/parse-resume", formData);
   }
+
+  return await apiPost("/api/ai/parse-resume", {
+    resumeText: String(input ?? ""),
+    format: "skill_gap",
+  });
 }
 
 /**
- * Analyze skill gaps between resume and job description
+ * Analyze skill gaps between resume and job description via Express backend
+ * (`POST /api/skill-gap/analyze`).
  */
 export async function analyzeSkillGap(resumeData, jobDescription) {
-  const resumeSkills = Array.isArray(resumeData.skills) ? resumeData.skills : [];
-
-  const prompt = `You are a senior technical recruiter and career coach. Analyze the skill gap between this candidate's resume and the job description.
-
-CANDIDATE SKILLS: ${resumeSkills.join(", ") || "Not specified"}
-CANDIDATE ROLE: ${resumeData.role || "Not specified"}
-CANDIDATE EXPERIENCE: ${resumeData.experience_years || 0} years
-
-JOB DESCRIPTION:
-${jobDescription.slice(0, 3000)}
-
-Return ONLY a valid JSON object with no markdown, no backticks, no explanation:
-{
-  "job_title": "extracted job title from JD",
-  "match_score": 72,
-  "matched_skills": ["skill1", "skill2"],
-  "missing_skills": [
-    {"skill": "React", "priority": "high", "reason": "Core requirement mentioned 3 times"},
-    {"skill": "Docker", "priority": "medium", "reason": "Nice to have for deployment"}
-  ],
-  "jd_required_skills": ["skill1", "skill2", "skill3"],
-  "strengths": ["strength1", "strength2"],
-  "weaknesses": ["weakness1", "weakness2"],
-  "overall_assessment": "2-3 sentence overall fit assessment",
-  "roadmap": [
-    {
-      "phase": 1,
-      "title": "Quick Wins (0–2 weeks)",
-      "items": [
-        {"action": "Learn React hooks", "resource": "React official docs", "time": "3 days", "type": "course"},
-        {"action": "Build a todo app", "resource": "Build on GitHub", "time": "2 days", "type": "project"}
-      ]
-    },
-    {
-      "phase": 2,
-      "title": "Core Skills (2–6 weeks)",
-      "items": [
-        {"action": "Master TypeScript", "resource": "TypeScript Handbook", "time": "2 weeks", "type": "course"}
-      ]
-    },
-    {
-      "phase": 3,
-      "title": "Advanced Growth (6–12 weeks)",
-      "items": [
-        {"action": "Contribute to open source", "resource": "GitHub", "time": "Ongoing", "type": "project"}
-      ]
-    }
-  ],
-  "resume_tips": [
-    "Add quantified achievements to experience bullets",
-    "Include specific technologies in your skills section"
-  ]
-}`;
-
-  const raw = await callAI(prompt);
-  console.log("[AI] Extracted text:", raw);
-  try {
-    const clean = raw.replace(/```json|```/g, "").trim();
-    return JSON.parse(clean);
-  } catch {
-    throw new Error("Failed to parse AI response. Please try again.");
-  }
+  return await apiPost("/api/skill-gap/analyze", {
+    resumeData: resumeData || {},
+    jobDescription: String(jobDescription ?? ""),
+  });
 }
 
 /**
- * Extract text from PDF using shared pdfjs-dist extractor
+ * Extract text from PDF using shared pdfjs-dist extractor (preserved for compatibility).
  */
 export async function extractTextFromPDF(file) {
   return extractPdfText(file);

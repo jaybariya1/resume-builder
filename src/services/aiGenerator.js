@@ -1,26 +1,16 @@
-import { supabase } from "../lib/supabaseClient";
+import { apiPost } from "./apiClient";
 
-/**
- * Core caller — invokes the ai-resume Supabase Edge Function
- */
-async function callAI(type, payload = {}) {
-  const { data, error } = await supabase.functions.invoke("ai-resume", {
-    body: { type, payload },
-  });
-
-  if (error) {
-    console.error(`[AI] Error calling '${type}':`, error);
-    throw new Error(error.message || "AI generation failed");
+function omitNullish(obj) {
+  const clean = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined && value !== null) {
+      clean[key] = value;
+    }
   }
-
-  if (!data?.success) {
-    throw new Error(data?.error || "AI returned an unsuccessful response");
-  }
-
-  return data.data;
+  return clean;
 }
 
-/** Generate or improve a professional summary. Returns plain text/HTML. */
+/** Generate or improve a professional summary. Returns plain text. */
 export async function generateSummary({
   role,
   firstName,
@@ -32,11 +22,17 @@ export async function generateSummary({
   mode,
 }) {
   if (!role) return "Please enter a Job Title / Role first.";
-  const payload = { role, firstName, lastName, skills, experience };
-  if (currentText !== undefined) payload.currentText = currentText;
-  if (userPrompt !== undefined) payload.userPrompt = userPrompt;
-  if (mode !== undefined) payload.mode = mode;
-  return await callAI("summary", payload);
+  const payload = omitNullish({
+    role,
+    firstName,
+    lastName,
+    skills,
+    experience,
+    currentText,
+    userPrompt,
+    mode,
+  });
+  return await apiPost("/api/ai/summary", payload);
 }
 
 /** Generate experience bullet points. Returns HTML string. */
@@ -48,17 +44,25 @@ export async function generateExperienceBullets({
   userPrompt,
 }) {
   if (!jobTitle && !company) return null;
-  const payload = { jobTitle, company, skills, currentText };
-  if (userPrompt !== undefined) payload.userPrompt = userPrompt;
-  return await callAI("experience", payload);
+  const payload = omitNullish({
+    jobTitle,
+    company,
+    skills,
+    currentText,
+    userPrompt,
+  });
+  return await apiPost("/api/ai/experience", payload);
 }
 
 /** Improve existing experience bullets. Returns HTML string. */
 export async function improveExperience({ jobTitle, currentText, userPrompt }) {
   if (!currentText) return null;
-  const payload = { jobTitle, currentText };
-  if (userPrompt !== undefined) payload.userPrompt = userPrompt;
-  return await callAI("improve_experience", payload);
+  const payload = omitNullish({
+    jobTitle,
+    currentText,
+    userPrompt,
+  });
+  return await apiPost("/api/ai/improve-experience", payload);
 }
 
 /** Generate project description bullets. Returns HTML string. */
@@ -69,20 +73,26 @@ export async function generateProjectDescription({
   userPrompt,
 }) {
   if (!projectTitle) return null;
-  const payload = { projectTitle, projectTech, currentText };
-  if (userPrompt !== undefined) payload.userPrompt = userPrompt;
-  return await callAI("project", payload);
+  const payload = omitNullish({
+    projectTitle,
+    projectTech,
+    currentText,
+    userPrompt,
+  });
+  return await apiPost("/api/ai/project", payload);
 }
 
 /** Suggest skills for a role. Returns string[]. */
 export async function suggestSkills({ role, skills, experience }) {
   if (!role && (!skills || skills.length === 0)) return [];
-  return await callAI("skills", { role, skills, experience });
+  const payload = omitNullish({ role, skills, experience });
+  return await apiPost("/api/ai/skills", payload);
 }
 
 /** Suggest job titles. Returns string[]. */
 export async function suggestJobTitles({ skills, experience }) {
-  return await callAI("job_title", { skills, experience });
+  const payload = omitNullish({ skills, experience });
+  return await apiPost("/api/ai/job-title", payload);
 }
 
 /** Legacy wrapper for backwards compatibility */

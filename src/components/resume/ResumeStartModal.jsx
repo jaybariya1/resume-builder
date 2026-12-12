@@ -4,8 +4,9 @@ import {
   ArrowLeft, CheckCircle, AlertCircle, Loader2,
 } from "lucide-react";
 import { ResumeInfoContext } from "../../context/ResumeInfoContext";
-import { supabase } from "../../lib/supabaseClient";
-import { extractTextFromPDF } from "../../utils/pdfExtractor";
+import { apiPost } from "../../services/apiClient";
+
+const MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB
 
 // ─── Option definitions ───────────────────────────────────────────────────────
 const OPTIONS = [
@@ -41,14 +42,16 @@ const OPTIONS = [
   },
 ];
 
-// ─── Helper: call Supabase AI edge function ───────────────────────────────────
-async function callAIParser(type, payload) {
-  const { data, error } = await supabase.functions.invoke("ai-resume", {
-    body: { type, payload },
-  });
-  if (error) throw new Error(error.message || "AI parsing failed");
-  if (!data?.success) throw new Error(data?.error || "AI returned an error");
-  return data.data;
+// ─── Helpers: Express API resume & LinkedIn parsers ──────────────────────────
+async function parseResumePdf(file) {
+  const formData = new FormData();
+  formData.append("file", file, file.name || "resume.pdf");
+  formData.append("format", "editor");
+  return await apiPost("/api/ai/parse-resume", formData);
+}
+
+async function parseLinkedinProfile(linkedinUrl) {
+  return await apiPost("/api/ai/parse-linkedin", { linkedinUrl });
 }
 
 // ─── Skill level string → index number ───────────────────────────────────────
@@ -154,12 +157,16 @@ export default function ResumeStartModal({ onSelect, onClose }) {
       setStatus("error");
       return;
     }
+    if (file.size > MAX_PDF_BYTES) {
+      setErrorMsg("PDF file exceeds the 10 MB size limit.");
+      setStatus("error");
+      return;
+    }
     setFileName(file.name);
     setStatus("loading");
     setErrorMsg("");
     try {
-      const text = await extractTextFromPDF(file);
-      const parsed = await callAIParser("parse_resume", { resumeText: text });
+      const parsed = await parseResumePdf(file);
       setParsedData(parsed);
       setStatus("success");
     } catch (err) {
@@ -195,7 +202,7 @@ export default function ResumeStartModal({ onSelect, onClose }) {
     setStatus("loading");
     setErrorMsg("");
     try {
-      const parsed = await callAIParser("parse_linkedin", { linkedinUrl: url });
+      const parsed = await parseLinkedinProfile(url);
       setParsedData(parsed);
       setStatus("success");
     } catch (err) {
@@ -390,6 +397,8 @@ export default function ResumeStartModal({ onSelect, onClose }) {
                 message={errorMsg}
                 onRetry={() => reset()}
                 retryLabel="Try again"
+                secondaryAction={() => { reset(); setView("upload"); }}
+                secondaryLabel="Upload PDF instead"
               />
             )}
 
@@ -446,7 +455,7 @@ function LoadingState({ fileName, message, color }) {
   );
 }
 
-function ErrorState({ message, onRetry, retryLabel }) {
+function ErrorState({ message, onRetry, retryLabel, secondaryAction, secondaryLabel }) {
   return (
     <div className="flex flex-col items-center gap-4 py-8">
       <div className="w-14 h-14 rounded-2xl bg-red-50 border-2 border-red-100 flex items-center justify-center">
@@ -454,14 +463,24 @@ function ErrorState({ message, onRetry, retryLabel }) {
       </div>
       <div className="text-center">
         <p className="text-sm font-bold text-stone-800">Something went wrong</p>
-        <p className="text-xs text-stone-500 mt-1 max-w-[280px] leading-relaxed">{message}</p>
+        <p className="text-xs text-stone-500 mt-1 max-w-[320px] leading-relaxed">{message}</p>
       </div>
-      <button
-        onClick={onRetry}
-        className="px-5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-semibold transition-colors"
-      >
-        {retryLabel}
-      </button>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {secondaryAction && secondaryLabel && (
+          <button
+            onClick={secondaryAction}
+            className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold transition-colors"
+          >
+            {secondaryLabel}
+          </button>
+        )}
+        <button
+          onClick={onRetry}
+          className="px-5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-semibold transition-colors"
+        >
+          {retryLabel}
+        </button>
+      </div>
     </div>
   );
 }

@@ -8,7 +8,6 @@ import {
 import {
   parseResumeWithAI,
   analyzeSkillGap,
-  extractTextFromPDF,
   loadUserResumes,
   saveSkillGapAnalysis,
 } from "../services/skillGapAnalyzer";
@@ -233,8 +232,7 @@ export default function SkillGapAnalyzer() {
     try {
       let parsed;
       if (source.type === "pdf") {
-        const text = await extractTextFromPDF(source.file);
-        parsed = await parseResumeWithAI(text);
+        parsed = await parseResumeWithAI(source.file);
       } else {
         // saved resume — top-level columns + content blob
         const c = source.resume.content || {};

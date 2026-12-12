@@ -2,14 +2,10 @@ import React, { useState } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, fireEvent, cleanup } from "@testing-library/react";
 
-const mockInvoke = vi.fn();
+const mockApiPost = vi.fn();
 
-vi.mock("../lib/supabaseClient", () => ({
-  supabase: {
-    functions: {
-      invoke: (...args) => mockInvoke(...args),
-    },
-  },
+vi.mock("../services/apiClient", () => ({
+  apiPost: (...args) => mockApiPost(...args),
 }));
 
 import {
@@ -25,19 +21,16 @@ import { ResumeInfoContext } from "../context/ResumeInfoContext";
 import EducationStep from "../components/resume/steps/EducationStep";
 
 beforeEach(() => {
-  mockInvoke.mockReset();
+  mockApiPost.mockReset();
 });
 
 afterEach(() => {
   cleanup();
 });
 
-describe("aiGenerator service — argument forwarding & contract preservation", () => {
-  it("generateSummary forwards currentText, userPrompt, and mode to ai-resume", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { success: true, data: "Improved summary text" },
-      error: null,
-    });
+describe("aiGenerator service — Express API migration & contract preservation", () => {
+  it("generateSummary calls POST /api/ai/summary with currentText, userPrompt, and mode", async () => {
+    mockApiPost.mockResolvedValueOnce("Improved summary text");
 
     const result = await generateSummary({
       role: "Senior Backend Engineer",
@@ -51,35 +44,27 @@ describe("aiGenerator service — argument forwarding & contract preservation", 
     });
 
     expect(result).toBe("Improved summary text");
-    expect(mockInvoke).toHaveBeenCalledTimes(1);
-    expect(mockInvoke).toHaveBeenCalledWith("ai-resume", {
-      body: {
-        type: "summary",
-        payload: {
-          role: "Senior Backend Engineer",
-          firstName: "Jane",
-          lastName: "Doe",
-          skills: [{ name: "Node.js" }],
-          experience: [{ title: "Engineer" }],
-          currentText: "Old summary",
-          userPrompt: "Highlight distributed systems",
-          mode: "improve",
-        },
-      },
+    expect(mockApiPost).toHaveBeenCalledTimes(1);
+    expect(mockApiPost).toHaveBeenCalledWith("/api/ai/summary", {
+      role: "Senior Backend Engineer",
+      firstName: "Jane",
+      lastName: "Doe",
+      skills: [{ name: "Node.js" }],
+      experience: [{ title: "Engineer" }],
+      currentText: "Old summary",
+      userPrompt: "Highlight distributed systems",
+      mode: "improve",
     });
   });
 
-  it("generateSummary returns prompt message without calling Edge Function when role is missing", async () => {
+  it("generateSummary returns prompt message without calling API when role is missing", async () => {
     const res = await generateSummary({ role: "" });
     expect(res).toBe("Please enter a Job Title / Role first.");
-    expect(mockInvoke).not.toHaveBeenCalled();
+    expect(mockApiPost).not.toHaveBeenCalled();
   });
 
-  it("generateExperienceBullets forwards userPrompt alongside existing fields", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { success: true, data: "<ul><li>Led migration</li></ul>" },
-      error: null,
-    });
+  it("generateExperienceBullets calls POST /api/ai/experience with userPrompt", async () => {
+    mockApiPost.mockResolvedValueOnce("<ul><li>Led migration</li></ul>");
 
     const result = await generateExperienceBullets({
       jobTitle: "Tech Lead",
@@ -90,28 +75,20 @@ describe("aiGenerator service — argument forwarding & contract preservation", 
     });
 
     expect(result).toBe("<ul><li>Led migration</li></ul>");
-    expect(mockInvoke).toHaveBeenCalledWith("ai-resume", {
-      body: {
-        type: "experience",
-        payload: {
-          jobTitle: "Tech Lead",
-          company: "Acme",
-          skills: [{ name: "React" }],
-          currentText: "<p>Draft</p>",
-          userPrompt: "Add measurable metrics",
-        },
-      },
+    expect(mockApiPost).toHaveBeenCalledWith("/api/ai/experience", {
+      jobTitle: "Tech Lead",
+      company: "Acme",
+      skills: [{ name: "React" }],
+      currentText: "<p>Draft</p>",
+      userPrompt: "Add measurable metrics",
     });
   });
 
-  it("improveExperience forwards userPrompt and skips call when currentText is empty", async () => {
+  it("improveExperience calls POST /api/ai/improve-experience and skips when currentText is empty", async () => {
     expect(await improveExperience({ jobTitle: "Dev", currentText: "" })).toBeNull();
-    expect(mockInvoke).not.toHaveBeenCalled();
+    expect(mockApiPost).not.toHaveBeenCalled();
 
-    mockInvoke.mockResolvedValueOnce({
-      data: { success: true, data: "<ul><li>Sharper bullet</li></ul>" },
-      error: null,
-    });
+    mockApiPost.mockResolvedValueOnce("<ul><li>Sharper bullet</li></ul>");
 
     const result = await improveExperience({
       jobTitle: "Dev",
@@ -120,26 +97,18 @@ describe("aiGenerator service — argument forwarding & contract preservation", 
     });
 
     expect(result).toBe("<ul><li>Sharper bullet</li></ul>");
-    expect(mockInvoke).toHaveBeenCalledWith("ai-resume", {
-      body: {
-        type: "improve_experience",
-        payload: {
-          jobTitle: "Dev",
-          currentText: "<ul><li>Worked on app</li></ul>",
-          userPrompt: "Make more concise",
-        },
-      },
+    expect(mockApiPost).toHaveBeenCalledWith("/api/ai/improve-experience", {
+      jobTitle: "Dev",
+      currentText: "<ul><li>Worked on app</li></ul>",
+      userPrompt: "Make more concise",
     });
   });
 
-  it("generateProjectDescription forwards userPrompt and skips call when projectTitle is empty", async () => {
+  it("generateProjectDescription calls POST /api/ai/project and skips when projectTitle is empty", async () => {
     expect(await generateProjectDescription({ projectTitle: "" })).toBeNull();
-    expect(mockInvoke).not.toHaveBeenCalled();
+    expect(mockApiPost).not.toHaveBeenCalled();
 
-    mockInvoke.mockResolvedValueOnce({
-      data: { success: true, data: "<ul><li>Built SkillSync AI</li></ul>" },
-      error: null,
-    });
+    mockApiPost.mockResolvedValueOnce("<ul><li>Built SkillSync AI</li></ul>");
 
     const result = await generateProjectDescription({
       projectTitle: "SkillSync AI",
@@ -149,42 +118,37 @@ describe("aiGenerator service — argument forwarding & contract preservation", 
     });
 
     expect(result).toBe("<ul><li>Built SkillSync AI</li></ul>");
-    expect(mockInvoke).toHaveBeenCalledWith("ai-resume", {
-      body: {
-        type: "project",
-        payload: {
-          projectTitle: "SkillSync AI",
-          projectTech: "React, Express",
-          currentText: "",
-          userPrompt: "Emphasize AI architecture",
-        },
-      },
+    expect(mockApiPost).toHaveBeenCalledWith("/api/ai/project", {
+      projectTitle: "SkillSync AI",
+      projectTech: "React, Express",
+      currentText: "",
+      userPrompt: "Emphasize AI architecture",
     });
   });
 
-  it("suggestSkills and suggestJobTitles preserve existing contracts", async () => {
-    mockInvoke
-      .mockResolvedValueOnce({ data: { success: true, data: ["TypeScript", "Docker"] }, error: null })
-      .mockResolvedValueOnce({ data: { success: true, data: ["Full Stack Engineer"] }, error: null });
+  it("suggestSkills and suggestJobTitles call /api/ai/skills and /api/ai/job-title", async () => {
+    mockApiPost
+      .mockResolvedValueOnce(["TypeScript", "Docker"])
+      .mockResolvedValueOnce(["Full Stack Engineer"]);
 
     const skills = await suggestSkills({ role: "Backend Dev", skills: [], experience: [] });
     const titles = await suggestJobTitles({ skills: [{ name: "React" }], experience: [] });
 
     expect(skills).toEqual(["TypeScript", "Docker"]);
     expect(titles).toEqual(["Full Stack Engineer"]);
-    expect(mockInvoke).toHaveBeenNthCalledWith(1, "ai-resume", {
-      body: { type: "skills", payload: { role: "Backend Dev", skills: [], experience: [] } },
+    expect(mockApiPost).toHaveBeenNthCalledWith(1, "/api/ai/skills", {
+      role: "Backend Dev",
+      skills: [],
+      experience: [],
     });
-    expect(mockInvoke).toHaveBeenNthCalledWith(2, "ai-resume", {
-      body: { type: "job_title", payload: { skills: [{ name: "React" }], experience: [] } },
+    expect(mockApiPost).toHaveBeenNthCalledWith(2, "/api/ai/job-title", {
+      skills: [{ name: "React" }],
+      experience: [],
     });
   });
 
   it("generateContent legacy wrapper never forwards an array as currentText", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { success: true, data: "<ul><li>Bullet</li></ul>" },
-      error: null,
-    });
+    mockApiPost.mockResolvedValueOnce("<ul><li>Bullet</li></ul>");
 
     await generateContent({
       type: "description",
@@ -196,26 +160,16 @@ describe("aiGenerator service — argument forwarding & contract preservation", 
       },
     });
 
-    expect(mockInvoke).toHaveBeenCalledWith("ai-resume", {
-      body: {
-        type: "experience",
-        payload: {
-          jobTitle: "Engineer",
-          company: "Acme",
-          skills: undefined,
-          currentText: "",
-          userPrompt: "Focus on impact",
-        },
-      },
+    expect(mockApiPost).toHaveBeenCalledWith("/api/ai/experience", {
+      jobTitle: "Engineer",
+      company: "Acme",
+      currentText: "",
+      userPrompt: "Focus on impact",
     });
   });
 
-  it("propagates Edge Function errors cleanly", async () => {
-    mockInvoke.mockResolvedValueOnce({
-      data: { success: false, error: "Rate limit exceeded" },
-      error: null,
-    });
-
+  it("propagates API errors cleanly", async () => {
+    mockApiPost.mockRejectedValueOnce(new Error("Rate limit exceeded"));
     await expect(generateSummary({ role: "Engineer" })).rejects.toThrow("Rate limit exceeded");
   });
 });
@@ -230,7 +184,7 @@ describe("EducationStep AI optimization temporarily disabled", () => {
     );
   }
 
-  it("disables AI Optimize, shows unavailable notice, and never invokes ai-resume", () => {
+  it("disables AI Optimize, shows unavailable notice, and never invokes AI API", () => {
     const { getAllByRole, getAllByText, container } = render(
       <Wrapper
         initialData={{
@@ -252,7 +206,7 @@ describe("EducationStep AI optimization temporarily disabled", () => {
       fireEvent.click(btn);
     }
 
-    expect(mockInvoke).not.toHaveBeenCalled();
+    expect(mockApiPost).not.toHaveBeenCalled();
     expect(getAllByText(/education ai optimization is temporarily unavailable/i)).toHaveLength(2);
 
     const editors = container.querySelectorAll("[contenteditable]");
