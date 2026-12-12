@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   extractTextFromPdfBuffer,
   hasPdfMagicBytes,
   MAX_PDF_BYTES,
+  MAX_CONCURRENT_PDF_PARSES,
 } from "../src/services/pdfParser.js";
 import { buildRealPdf } from "./helpers/pdfBuilder.js";
 
@@ -83,5 +84,83 @@ describe("pdfParser — real PDF buffers", () => {
     const snapshot = Buffer.from(original);
     await extractTextFromPdfBuffer(original);
     expect(original.equals(snapshot)).toBe(true);
+  });
+
+  it("aborts cleanly on timeout, calls destroy() and page.cleanup(), and releases concurrency slots", async () => {
+    const pdfBytes = Buffer.from(buildRealPdf(["Timeout test page one"]));
+    const destroy = vi.fn().mockResolvedValue(undefined);
+    const pageCleanup = vi.fn();
+
+    const slowLoader = async () => ({
+      VerbosityLevel: { ERRORS: 0 },
+      getDocument: () => ({
+        promise: Promise.resolve({
+          numPages: 2,
+          destroy,
+          getPage: async () => ({
+            getTextContent: () => new Promise((resolve) => setTimeout(() => resolve({ items: [{ str: "late" }] }), 200)),
+            cleanup: pageCleanup,
+          }),
+        }),
+        destroy,
+      }),
+    });
+
+    await expect(
+      extractTextFromPdfBuffer(pdfBytes, { timeoutMs: 25, pdfjsLoader: slowLoader })
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      code: "PDF_TIMEOUT",
+    });
+
+    expect(destroy).toHaveBeenCalledTimes(1);
+
+    // Wait for the abandoned slow page promise to settle and confirm page.cleanup() still ran.
+    await new Promise((r) => setTimeout(r, 230));
+    expect(pageCleanup).toHaveBeenCalledTimes(1);
+
+    // Subsequent real parse must succeed cleanly (concurrency slot released).
+    const ok = await extractTextFromPdfBuffer(pdfBytes);
+    expect(ok.text).toContain("Timeout test page one");
+  });
+
+  it("rejects excess concurrent PDF parses with 503 PDF_BUSY to bound memory", async () => {
+    const pdfBytes = Buffer.from(buildRealPdf(["Concurrency test"]));
+    const releases = [];
+
+    const blockingLoader = async () => ({
+      VerbosityLevel: { ERRORS: 0 },
+      getDocument: () => ({
+        promise: new Promise((resolve) => {
+          releases.push(() =>
+            resolve({
+              numPages: 1,
+              destroy: vi.fn().mockResolvedValue(undefined),
+              getPage: async () => ({
+                getTextContent: async () => ({ items: [{ str: "done" }] }),
+                cleanup: vi.fn(),
+              }),
+            })
+          );
+        }),
+        destroy: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+
+    const inflight = Array.from({ length: MAX_CONCURRENT_PDF_PARSES }, () =>
+      extractTextFromPdfBuffer(pdfBytes, { pdfjsLoader: blockingLoader })
+    );
+
+    // Next concurrent call must be rejected with 503 PDF_BUSY.
+    await expect(extractTextFromPdfBuffer(pdfBytes, { pdfjsLoader: blockingLoader })).rejects.toMatchObject({
+      statusCode: 503,
+      code: "PDF_BUSY",
+    });
+
+    // Release all in-flight parses and verify they complete cleanly.
+    releases.forEach((fn) => fn());
+    const results = await Promise.all(inflight);
+    expect(results).toHaveLength(MAX_CONCURRENT_PDF_PARSES);
+    expect(results.every((r) => r.text === "done")).toBe(true);
   });
 });

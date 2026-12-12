@@ -71,6 +71,16 @@ describe("geminiClient", () => {
     );
     const client = makeClient(generateContent, { timeoutMs: 20 });
     await expect(client.generateText(PROMPT)).rejects.toMatchObject({ statusCode: 504, code: "AI_TIMEOUT" });
+
+    // Even if the SDK rejects with a generic error after our AbortController fired, map to 504 AI_TIMEOUT.
+    const genericAfterAbort = vi.fn(
+      ({ config }) =>
+        new Promise((_resolve, reject) => {
+          config.abortSignal.addEventListener("abort", () => reject(new Error("transport closed")));
+        })
+    );
+    const client2 = makeClient(genericAfterAbort, { timeoutMs: 20 });
+    await expect(client2.generateText(PROMPT)).rejects.toMatchObject({ statusCode: 504, code: "AI_TIMEOUT" });
   });
 
   it("maps Gemini API errors without leaking upstream details", async () => {

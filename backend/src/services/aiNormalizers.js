@@ -1,6 +1,33 @@
+import sanitizeHtml from "sanitize-html";
 import { HttpError } from "../middleware/errorHandler.js";
 
-const ALLOWED_TAGS = new Set(["ul", "ol", "li", "p", "br", "strong", "em", "b", "i", "u"]);
+const ALLOWED_TAGS = ["ul", "ol", "li", "p", "br", "strong", "em", "b", "i", "u"];
+const NON_TEXT_TAGS = [
+  "style",
+  "script",
+  "textarea",
+  "option",
+  "noscript",
+  "iframe",
+  "object",
+  "embed",
+  "svg",
+  "math",
+];
+
+const BULLET_SANITIZE_OPTIONS = {
+  allowedTags: ALLOWED_TAGS,
+  allowedAttributes: {},
+  disallowedTagsMode: "discard",
+  nonTextTags: NON_TEXT_TAGS,
+};
+
+const PLAIN_TEXT_SANITIZE_OPTIONS = {
+  allowedTags: [],
+  allowedAttributes: {},
+  disallowedTagsMode: "discard",
+  nonTextTags: NON_TEXT_TAGS,
+};
 
 function str(value, max = 2000) {
   if (typeof value === "string") return value.trim().slice(0, max);
@@ -25,8 +52,9 @@ function requireNonEmpty(value, label = "AI response") {
 
 /** Plain-text paragraph (summary). */
 export function normalizePlainText(raw) {
-  const text = stripFences(raw)
-    .replace(/<\/?[^>]+>/g, "")
+  const sanitized = sanitizeHtml(stripFences(raw), PLAIN_TEXT_SANITIZE_OPTIONS);
+  const text = sanitized
+    .replace(/&amp;/g, "&")
     .replace(/^\s*["“”']+|["“”']+\s*$/g, "")
     .replace(/\*\*/g, "")
     .replace(/\s+/g, " ")
@@ -48,16 +76,9 @@ export function normalizeHtmlBullets(raw) {
     text = `<ul>${lines.map((l) => `<li>${l}</li>`).join("")}</ul>`;
   }
 
-  // Drop dangerous blocks, then any tag outside the allowlist (attributes removed from allowed tags).
-  text = text
-    .replace(/<(script|style|iframe|object|embed)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<\/?([a-z][a-z0-9]*)\b[^>]*>/gi, (match, tag) => {
-      const name = tag.toLowerCase();
-      if (!ALLOWED_TAGS.has(name)) return "";
-      return match.startsWith("</") ? `</${name}>` : name === "br" ? "<br>" : `<${name}>`;
-    })
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .trim();
+  // Convert markdown bold BEFORE HTML sanitization so all markup passes through sanitize-html.
+  text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  text = sanitizeHtml(text, BULLET_SANITIZE_OPTIONS).trim();
 
   if (!/<li>[\s\S]*?\S[\s\S]*?<\/li>/i.test(text)) {
     throw new HttpError(502, "AI response did not contain usable bullet points", "AI_MALFORMED_RESPONSE");

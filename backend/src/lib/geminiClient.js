@@ -85,6 +85,9 @@ export function createGeminiClient({ apiKey, model, timeoutMs = DEFAULT_GEMINI_T
       }
       return text.trim();
     } catch (err) {
+      if (controller.signal.aborted) {
+        throw new HttpError(504, "AI request timed out. Please try again.", "AI_TIMEOUT");
+      }
       throw mapGeminiError(err);
     } finally {
       clearTimeout(timer);

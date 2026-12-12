@@ -3,9 +3,11 @@ import { HttpError } from "../middleware/errorHandler.js";
 export const MAX_PDF_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_PDF_PAGES = 30;
 export const MAX_EXTRACTED_CHARS = 60_000;
+export const MAX_CONCURRENT_PDF_PARSES = 4;
 const PARSE_TIMEOUT_MS = 20_000;
 
 let pdfjsPromise = null;
+let activePdfParses = 0;
 
 async function loadPdfJs() {
   if (!pdfjsPromise) {
@@ -38,9 +40,13 @@ function pdfError(status, message, code) {
 /**
  * Validate a PDF buffer and extract plain text.
  * @param {Buffer|Uint8Array} buffer
+ * @param {{ timeoutMs?: number, pdfjsLoader?: () => Promise<any> }} [options]
  * @returns {Promise<{ text: string, pages: number, truncated: boolean }>}
  */
-export async function extractTextFromPdfBuffer(buffer) {
+export async function extractTextFromPdfBuffer(
+  buffer,
+  { timeoutMs = PARSE_TIMEOUT_MS, pdfjsLoader = loadPdfJs } = {}
+) {
   if (!buffer || typeof buffer.length !== "number") {
     throw pdfError(400, "No PDF file was provided.", "PDF_MISSING");
   }
@@ -51,20 +57,42 @@ export async function extractTextFromPdfBuffer(buffer) {
     throw pdfError(413, "PDF file exceeds the 10 MB size limit.", "PDF_TOO_LARGE");
   }
 
+  // Verify magic bytes before copying the full buffer or claiming a concurrency slot.
+  if (!hasPdfMagicBytes(buffer)) {
+    throw pdfError(415, "The uploaded file is not a valid PDF.", "PDF_INVALID");
+  }
+
+  if (activePdfParses >= MAX_CONCURRENT_PDF_PARSES) {
+    throw pdfError(503, "Too many PDFs are being processed right now. Please try again shortly.", "PDF_BUSY");
+  }
+
+  activePdfParses += 1;
+
   // pdf.js requires a plain Uint8Array (not a Node Buffer); copy so the original can be released.
   const bytes = new Uint8Array(buffer.length);
   bytes.set(buffer);
 
-  if (!hasPdfMagicBytes(bytes)) {
-    throw pdfError(415, "The uploaded file is not a valid PDF.", "PDF_INVALID");
-  }
-
   let loadingTask = null;
   let pdf = null;
   let timer = null;
+  let aborted = false;
+  let cleanedUp = false;
+
+  async function cleanup() {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    try {
+      if (pdf && typeof pdf.destroy === "function") await pdf.destroy();
+      else if (loadingTask && typeof loadingTask.destroy === "function") await loadingTask.destroy();
+    } catch {
+      // ignore cleanup failures so they never mask the real error
+    }
+  }
 
   const work = (async () => {
-    const { getDocument, VerbosityLevel } = await loadPdfJs();
+    const { getDocument, VerbosityLevel } = await pdfjsLoader();
+    if (aborted) return null;
+
     loadingTask = getDocument({
       data: bytes,
       verbosity: VerbosityLevel.ERRORS,
@@ -74,6 +102,10 @@ export async function extractTextFromPdfBuffer(buffer) {
       stopAtErrors: false,
     });
     pdf = await loadingTask.promise;
+    if (aborted) {
+      await pdf?.destroy?.().catch(() => {});
+      return null;
+    }
 
     const pagesToRead = Math.min(pdf.numPages, MAX_PDF_PAGES);
     const pageTexts = [];
@@ -81,14 +113,25 @@ export async function extractTextFromPdfBuffer(buffer) {
     let truncated = pdf.numPages > MAX_PDF_PAGES;
 
     for (let n = 1; n <= pagesToRead; n++) {
+      if (aborted) return null;
       const page = await pdf.getPage(n);
-      const content = await page.getTextContent();
-      const text = content.items
-        .map((item) => (typeof item.str === "string" ? item.str : ""))
-        .join(" ")
-        .replace(/\s+/g, " ")
-        .trim();
-      page.cleanup();
+      let text = "";
+      try {
+        if (aborted) return null;
+        const content = await page.getTextContent();
+        if (aborted) return null;
+        text = content.items
+          .map((item) => (typeof item.str === "string" ? item.str : ""))
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim();
+      } finally {
+        try {
+          page.cleanup();
+        } catch {
+          // ignore page cleanup failures
+        }
+      }
 
       if (text) {
         pageTexts.push(text);
@@ -99,6 +142,8 @@ export async function extractTextFromPdfBuffer(buffer) {
         break;
       }
     }
+
+    if (aborted) return null;
 
     const full = pageTexts.join("\n").trim();
     if (!full) {
@@ -116,11 +161,15 @@ export async function extractTextFromPdfBuffer(buffer) {
     };
   })();
 
+  // Prevent unhandled rejection if `work` rejects after `timeout` wins the race.
+  work.catch(() => {});
+
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(
-      () => reject(pdfError(422, "PDF processing timed out. The file may be too complex.", "PDF_TIMEOUT")),
-      PARSE_TIMEOUT_MS
-    );
+    timer = setTimeout(() => {
+      aborted = true;
+      void cleanup();
+      reject(pdfError(422, "PDF processing timed out. The file may be too complex.", "PDF_TIMEOUT"));
+    }, timeoutMs);
   });
 
   try {
@@ -141,12 +190,7 @@ export async function extractTextFromPdfBuffer(buffer) {
     throw pdfError(422, "Failed to extract text from the PDF.", "PDF_EXTRACTION_FAILED");
   } finally {
     clearTimeout(timer);
-    // Release pdf.js resources; swallow cleanup errors so they never mask the real result.
-    try {
-      if (pdf && typeof pdf.destroy === "function") await pdf.destroy();
-      else if (loadingTask && typeof loadingTask.destroy === "function") await loadingTask.destroy();
-    } catch {
-      // ignore cleanup failures
-    }
+    await cleanup();
+    activePdfParses = Math.max(0, activePdfParses - 1);
   }
 }

@@ -413,4 +413,33 @@ describe("AI error mapping & dedicated AI rate limiting", () => {
     expect(limited.status).toBe(429);
     expect(limited.body.error.code).toBe("AI_RATE_LIMIT_EXCEEDED");
   });
+
+  it("runs authentication before multer upload parsing on multipart /api/ai/parse-resume", async () => {
+    const { app } = buildTestApp();
+    // Even with a disallowed MIME type, unauthenticated requests must fail with 401 before multer runs.
+    const res = await request(app)
+      .post("/api/ai/parse-resume")
+      .attach("file", Buffer.from("not a pdf"), { filename: "evil.txt", contentType: "text/plain" });
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("AUTH_MISSING_HEADER");
+  });
+
+  it("keys AI rate limits per authenticated user ID", async () => {
+    const verifyAccessToken = vi.fn(async (token) => {
+      if (token === "token-user-a") return { user: { id: "user-a", email: "a@example.com", role: "authenticated" }, error: null };
+      if (token === "token-user-b") return { user: { id: "user-b", email: "b@example.com", role: "authenticated" }, error: null };
+      return { user: null, error: new Error("invalid") };
+    });
+    const { app, gemini } = buildTestApp({
+      verifyAccessToken,
+      config: { ...TEST_CONFIG, rateLimitMax: 100, aiRateLimitMax: 1 },
+    });
+    gemini.generateText.mockResolvedValue("Experienced engineer.");
+
+    expect((await request(app).post("/api/ai/summary").set("Authorization", "Bearer token-user-a").send({ role: "Eng" })).status).toBe(200);
+    // User A is now rate limited
+    expect((await request(app).post("/api/ai/summary").set("Authorization", "Bearer token-user-a").send({ role: "Eng" })).status).toBe(429);
+    // User B still has their own independent bucket
+    expect((await request(app).post("/api/ai/summary").set("Authorization", "Bearer token-user-b").send({ role: "Eng" })).status).toBe(200);
+  });
 });
