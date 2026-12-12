@@ -31,6 +31,28 @@ vi.mock("../lib/supabaseClient", () => ({
   },
 }));
 
+const mockResumeApi = vi.hoisted(() => ({
+  getResumeById: vi.fn(),
+  createResume: vi.fn(),
+  updateResume: vi.fn(),
+}));
+
+const mockSkillGapApi = vi.hoisted(() => ({
+  loadSkillGapAnalysisById: vi.fn(),
+  deleteSkillGapAnalysis: vi.fn(),
+}));
+
+vi.mock("../services/resumeApi", () => ({
+  getResumeById: (...args) => mockResumeApi.getResumeById(...args),
+  createResume: (...args) => mockResumeApi.createResume(...args),
+  updateResume: (...args) => mockResumeApi.updateResume(...args),
+}));
+
+vi.mock("../services/skillGapAnalyzer", () => ({
+  loadSkillGapAnalysisById: (...args) => mockSkillGapApi.loadSkillGapAnalysisById(...args),
+  deleteSkillGapAnalysis: (...args) => mockSkillGapApi.deleteSkillGapAnalysis(...args),
+}));
+
 import Auth from "../auth/Auth.jsx";
 import ResetPassword from "../auth/ResetPassword.jsx";
 import { AuthProvider, useAuth } from "../context/AuthContext.jsx";
@@ -253,8 +275,8 @@ describe("ResetPassword.jsx & ProtectedRoute recovery guard", () => {
   });
 });
 
-// ─── 3. ResumeInfoContext ownership filters ───────────────────────────────────
-describe("ResumeInfoContext.jsx — ownership filters", () => {
+// ─── 3. ResumeInfoContext Express CRUD delegation ─────────────────────────────
+describe("ResumeInfoContext.jsx — Express CRUD delegation & no client user_id", () => {
   function ContextProbe({ onReady }) {
     const ctx = useContext(ResumeInfoContext);
     React.useEffect(() => {
@@ -263,42 +285,15 @@ describe("ResumeInfoContext.jsx — ownership filters", () => {
     return <div data-testid="resume-title">{ctx.resumeData.title}</div>;
   }
 
-  it("filters loadResumeById and existing-resume updates by user_id, and assigns user_id on create", async () => {
-    mockState.getUser.mockResolvedValue({ data: { user: { id: "owner-1" } } });
-
-    const eqCalls = [];
-    const single = vi.fn().mockResolvedValue({
-      data: { id: "res-1", title: "Owned Resume", full_name: "Ada Lovelace", content: {} },
-      error: null,
+  it("loads, updates, and creates resumes via resumeApi without sending user_id", async () => {
+    mockResumeApi.getResumeById.mockResolvedValueOnce({
+      id: "res-1",
+      title: "Owned Resume",
+      full_name: "Ada Lovelace",
+      content: {},
     });
-    const makeEqChain = () => {
-      const chain = {
-        eq: vi.fn((col, val) => {
-          eqCalls.push([col, val]);
-          return chain;
-        }),
-        select: vi.fn(() => chain),
-        single,
-      };
-      return chain;
-    };
-
-    const insertPayloads = [];
-    mockState.from.mockImplementation((table) => {
-      expect(table).toBe("resumes");
-      return {
-        select: vi.fn(() => makeEqChain()),
-        update: vi.fn(() => makeEqChain()),
-        insert: vi.fn((payload) => {
-          insertPayloads.push(payload);
-          return {
-            select: vi.fn(() => ({
-              single: vi.fn().mockResolvedValue({ data: { id: "res-new-9" }, error: null }),
-            })),
-          };
-        }),
-      };
-    });
+    mockResumeApi.updateResume.mockResolvedValueOnce({ id: "res-1", title: "Updated" });
+    mockResumeApi.createResume.mockResolvedValueOnce({ id: "res-new-9", title: "Brand New" });
 
     let ctxRef;
     render(
@@ -307,72 +302,42 @@ describe("ResumeInfoContext.jsx — ownership filters", () => {
       </ResumeInfoProvider>
     );
 
-    // 1. loadResumeById includes .eq("id", "res-1").eq("user_id", "owner-1")
+    // 1. loadResumeById calls getResumeById("res-1")
     await ctxRef.loadResumeById("res-1");
-    expect(eqCalls).toContainEqual(["id", "res-1"]);
-    expect(eqCalls).toContainEqual(["user_id", "owner-1"]);
+    expect(mockResumeApi.getResumeById).toHaveBeenCalledWith("res-1");
 
-    // 2. saveResume (edit existing) includes .eq("id", "res-1").eq("user_id", "owner-1")
-    eqCalls.length = 0;
+    // 2. saveResume (edit existing) calls updateResume without user_id
     await ctxRef.saveResume("edit", "res-1", { id: "res-1", title: "Updated" });
-    expect(eqCalls).toContainEqual(["id", "res-1"]);
-    expect(eqCalls).toContainEqual(["user_id", "owner-1"]);
+    expect(mockResumeApi.updateResume).toHaveBeenCalledTimes(1);
+    expect(mockResumeApi.updateResume.mock.calls[0][0]).toBe("res-1");
+    expect(mockResumeApi.updateResume.mock.calls[0][1].user_id).toBeUndefined();
 
-    // 3. saveResume (create new) assigns user_id: "owner-1" and returns new id
+    // 3. saveResume (create new) calls createResume without user_id and returns new id
     const newId = await ctxRef.saveResume("create", null, { title: "Brand New" });
     expect(newId).toBe("res-new-9");
-    expect(insertPayloads[0].user_id).toBe("owner-1");
+    expect(mockResumeApi.createResume).toHaveBeenCalledTimes(1);
+    expect(mockResumeApi.createResume.mock.calls[0][0].user_id).toBeUndefined();
   });
 });
 
-// ─── 4. SkillGapDetail ownership filters ──────────────────────────────────────
-describe("SkillGapDetail.jsx — select and delete ownership filters", () => {
-  it("applies user_id filter on select and delete and blocks unauthorized access", async () => {
-    mockState.getUser.mockResolvedValue({ data: { user: { id: "user-42" } } });
-
-    const selectEqs = [];
-    const deleteEqs = [];
-
-    mockState.from.mockImplementation((table) => {
-      expect(table).toBe("skill_gap_analyses");
-      return {
-        select: vi.fn(() => {
-          const chain = {
-            eq: vi.fn((col, val) => {
-              selectEqs.push([col, val]);
-              return chain;
-            }),
-            single: vi.fn().mockResolvedValue({
-              data: {
-                id: "sg-7",
-                user_id: "user-42",
-                job_title: "Backend Engineer",
-                match_score: 82,
-                matched_skills: ["Node.js"],
-                missing_skills: [],
-                strengths: [],
-                weaknesses: [],
-                jd_required_skills: ["Node.js"],
-                roadmap: [],
-                resume_tips: [],
-                created_at: "2026-01-01T00:00:00Z",
-              },
-              error: null,
-            }),
-          };
-          return chain;
-        }),
-        delete: vi.fn(() => {
-          const chain = {
-            eq: vi.fn((col, val) => {
-              deleteEqs.push([col, val]);
-              return deleteEqs.length >= 2 ? Promise.resolve({ error: null }) : chain;
-            }),
-          };
-          return chain;
-        }),
-      };
+// ─── 4. SkillGapDetail Express API integration ────────────────────────────────
+describe("SkillGapDetail.jsx — Express API load, delete, and not-found handling", () => {
+  it("loads and deletes analysis through skillGapAnalyzer Express API", async () => {
+    mockSkillGapApi.loadSkillGapAnalysisById.mockResolvedValueOnce({
+      id: "sg-7",
+      user_id: "user-42",
+      job_title: "Backend Engineer",
+      match_score: 82,
+      matched_skills: ["Node.js"],
+      missing_skills: [],
+      strengths: [],
+      weaknesses: [],
+      jd_required_skills: ["Node.js"],
+      roadmap: [],
+      resume_tips: [],
+      created_at: "2026-01-01T00:00:00Z",
     });
+    mockSkillGapApi.deleteSkillGapAnalysis.mockResolvedValueOnce({ id: "sg-7", deleted: true });
 
     render(
       <MemoryRouter initialEntries={["/skill-gap/sg-7"]}>
@@ -386,8 +351,7 @@ describe("SkillGapDetail.jsx — select and delete ownership filters", () => {
     await waitFor(() => {
       expect(screen.getAllByText("Backend Engineer").length).toBeGreaterThan(0);
     });
-    expect(selectEqs).toContainEqual(["id", "sg-7"]);
-    expect(selectEqs).toContainEqual(["user_id", "user-42"]);
+    expect(mockSkillGapApi.loadSkillGapAnalysisById).toHaveBeenCalledWith("sg-7");
 
     // Click Delete -> Confirm?
     fireEvent.click(screen.getByTitle("Delete analysis"));
@@ -396,21 +360,11 @@ describe("SkillGapDetail.jsx — select and delete ownership filters", () => {
     await waitFor(() => {
       expect(screen.getByText("Dashboard After Delete")).toBeTruthy();
     });
-    expect(deleteEqs).toContainEqual(["id", "sg-7"]);
-    expect(deleteEqs).toContainEqual(["user_id", "user-42"]);
+    expect(mockSkillGapApi.deleteSkillGapAnalysis).toHaveBeenCalledWith("sg-7");
   });
 
-  it("renders not-found state when another user's analysis is rejected by user_id filter", async () => {
-    mockState.getUser.mockResolvedValue({ data: { user: { id: "user-42" } } });
-    mockState.from.mockImplementation(() => ({
-      select: vi.fn(() => {
-        const chain = {
-          eq: vi.fn(() => chain),
-          single: vi.fn().mockResolvedValue({ data: null, error: { code: "PGRST116" } }),
-        };
-        return chain;
-      }),
-    }));
+  it("renders not-found state when Express API returns 404 for another user's analysis", async () => {
+    mockSkillGapApi.loadSkillGapAnalysisById.mockRejectedValueOnce(new Error("Skill gap analysis not found"));
 
     render(
       <MemoryRouter initialEntries={["/skill-gap/other-users-id"]}>

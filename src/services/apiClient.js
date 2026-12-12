@@ -169,6 +169,18 @@ export async function apiRequest(path, { method = "POST", body, headers = {}, si
   return payload;
 }
 
+export function apiGet(path, options = {}) {
+  return apiRequest(path, { ...options, method: "GET" });
+}
+
 export function apiPost(path, body, options = {}) {
   return apiRequest(path, { ...options, method: "POST", body });
+}
+
+export function apiPatch(path, body, options = {}) {
+  return apiRequest(path, { ...options, method: "PATCH", body });
+}
+
+export function apiDelete(path, options = {}) {
+  return apiRequest(path, { ...options, method: "DELETE" });
 }

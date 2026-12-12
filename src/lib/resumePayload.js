@@ -22,8 +22,7 @@ export function buildPayload(data, userId) {
     ...sectionData
   } = data;
 
-  return {
-    user_id:          userId,
+  const payload = {
     title:            title || "Untitled Resume",
     full_name:        `${firstName || ""} ${lastName || ""}`.trim() || null,
     role:             role || null,
@@ -38,6 +37,12 @@ export function buildPayload(data, userId) {
     content:          sectionData,
     updated_at:       new Date().toISOString(),
   };
+
+  if (userId !== undefined) {
+    payload.user_id = userId;
+  }
+
+  return payload;
 }
 
 export function rowToResumeData(row) {

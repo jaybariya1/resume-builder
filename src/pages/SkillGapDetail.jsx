@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Briefcase, Sparkles, Target, Trash2 } from "lucide-react";
-import { supabase } from "../lib/supabaseClient";
+import { deleteSkillGapAnalysis, loadSkillGapAnalysisById } from "../services/skillGapAnalyzer";
 import ResultsView from "../components/skill-gap/ResultsView";
 
 // ─── Page Shell ───────────────────────────────────────────────────────────────
@@ -18,28 +18,20 @@ export default function SkillGapDetail() {
   useEffect(() => {
     let active = true;
     async function fetchAnalysis() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!active) return;
-      if (!user) {
+      try {
+        const data = await loadSkillGapAnalysisById(id);
+        if (!active) return;
+        if (!data) {
+          setNotFound(true);
+        } else {
+          setAnalysis(data);
+        }
+      } catch {
+        if (!active) return;
         setNotFound(true);
-        setLoading(false);
-        return;
+      } finally {
+        if (active) setLoading(false);
       }
-
-      const { data, error } = await supabase
-        .from("skill_gap_analyses")
-        .select("*")
-        .eq("id", id)
-        .eq("user_id", user.id)
-        .single();
-
-      if (!active) return;
-      if (error || !data) {
-        setNotFound(true);
-      } else {
-        setAnalysis(data);
-      }
-      setLoading(false);
     }
     fetchAnalysis();
     return () => { active = false; };
@@ -47,20 +39,10 @@ export default function SkillGapDetail() {
 
   const handleDelete = async () => {
     setDeleting(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setDeleting(false);
-      setConfirmDelete(false);
-      return;
-    }
-    const { error } = await supabase
-      .from("skill_gap_analyses")
-      .delete()
-      .eq("id", id)
-      .eq("user_id", user.id);
-    if (!error) {
+    try {
+      await deleteSkillGapAnalysis(id);
       navigate("/dashboard");
-    } else {
+    } catch {
       setDeleting(false);
       setConfirmDelete(false);
       alert("Could not delete. Please try again.");

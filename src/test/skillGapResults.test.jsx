@@ -17,6 +17,11 @@ const mockSupabase = vi.hoisted(() => ({
 }));
 
 const mockLoadAnalyses = vi.hoisted(() => vi.fn());
+const mockLoadAnalysisById = vi.hoisted(() => vi.fn());
+const mockDeleteAnalysis = vi.hoisted(() => vi.fn());
+const mockListResumes = vi.hoisted(() => vi.fn());
+const mockCreateResume = vi.hoisted(() => vi.fn());
+const mockDeleteResume = vi.hoisted(() => vi.fn());
 
 vi.mock("../lib/supabaseClient", () => ({
   supabase: {
@@ -38,6 +43,14 @@ vi.mock("../context/AuthContext.jsx", () => ({
 
 vi.mock("../services/skillGapAnalyzer", () => ({
   loadSkillGapAnalyses: (...args) => mockLoadAnalyses(...args),
+  loadSkillGapAnalysisById: (...args) => mockLoadAnalysisById(...args),
+  deleteSkillGapAnalysis: (...args) => mockDeleteAnalysis(...args),
+}));
+
+vi.mock("../services/resumeApi", () => ({
+  listResumes: (...args) => mockListResumes(...args),
+  createResume: (...args) => mockCreateResume(...args),
+  deleteResume: (...args) => mockDeleteResume(...args),
 }));
 
 import Dashboard from "../pages/Dashboard.jsx";
@@ -178,6 +191,8 @@ describe("Shared Skill Gap components", () => {
       }),
     });
 
+    mockLoadAnalysisById.mockResolvedValueOnce(SAMPLE_ANALYSIS);
+
     render(
       <MemoryRouter initialEntries={["/skill-gap/sg-1"]}>
         <Routes>
@@ -223,13 +238,7 @@ describe("Dashboard filters, History scroll, Open & Export, and sign-out", () =>
     const scrollIntoViewMock = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoViewMock;
 
-    mockSupabase.from.mockReturnValue({
-      select: vi.fn(() => ({
-        eq: vi.fn(() => ({
-          order: vi.fn().mockResolvedValue({ data: RESUMES, error: null }),
-        })),
-      })),
-    });
+    mockListResumes.mockResolvedValueOnce(RESUMES);
 
     render(
       <MemoryRouter initialEntries={["/dashboard"]}>
@@ -274,13 +283,7 @@ describe("Dashboard filters, History scroll, Open & Export, and sign-out", () =>
   });
 
   it("navigates to /resume/:id when clicking Open & Export on a ResumeCard", async () => {
-    mockSupabase.from.mockReturnValue({
-      select: vi.fn(() => ({
-        eq: vi.fn(() => ({
-          order: vi.fn().mockResolvedValue({ data: [RESUMES[0]], error: null }),
-        })),
-      })),
-    });
+    mockListResumes.mockResolvedValueOnce([RESUMES[0]]);
 
     render(
       <MemoryRouter initialEntries={["/dashboard"]}>

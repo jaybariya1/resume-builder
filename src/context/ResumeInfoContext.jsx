@@ -1,6 +1,6 @@
 import React, { createContext, useState, useEffect } from "react";
-import { supabase } from "../lib/supabaseClient";
 import { buildPayload, rowToResumeData } from "../lib/resumePayload";
+import { createResume, getResumeById, updateResume } from "../services/resumeApi";
 
 export const ResumeInfoContext = createContext();
 
@@ -59,69 +59,41 @@ export const ResumeInfoProvider = ({ children }) => {
     setResumeData((prev) => ({ ...prev, id: null }));
   };
 
-  // ── saveResume ───────────────────────────────────────────────────────────
+  // ── saveResume (via Express API; user_id derived server-side from JWT) ───
   const saveResume = async (mode, resumeId, currentData) => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    const payload = buildPayload(currentData);
 
-    const payload = buildPayload(currentData, user.id);
-
-    let response;
-    if (resumeId !== null) {
-      response = await supabase
-        .from("resumes")
-        .update(payload)
-        .eq("id", resumeId)
-        .eq("user_id", user.id)
-        .select("id")
-        .single();
-    } else {
-      response = await supabase
-        .from("resumes")
-        .insert(payload)
-        .select("id")
-        .single();
-    }
-
-    const { data, error } = response;
-    if (error) {
-      console.error("Save failed:", error);
+    if (resumeId !== null && resumeId !== undefined) {
+      await updateResume(resumeId, payload);
       return resumeId;
     }
 
-    // On first create, return the new id so the editor can set it
-    if (mode === "create" && resumeId === null) {
-      return data.id;
+    const created = await createResume(payload);
+    if (mode === "create" && (resumeId === null || resumeId === undefined)) {
+      return created?.id ?? null;
     }
-    return resumeId;
+    return created?.id ?? resumeId;
   };
 
-  // ── loadResumeById ───────────────────────────────────────────────────────
+  // ── loadResumeById (via Express API) ─────────────────────────────────────
   const loadResumeById = async (resumeId) => {
     setLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    try {
+      const data = await getResumeById(resumeId);
+      if (!data) {
+        setLoading(false);
+        return null;
+      }
+
+      const normalized = rowToResumeData(data);
+      setResumeData(normalized);
       setLoading(false);
-      return null;
-    }
-
-    const { data, error } = await supabase
-      .from("resumes")
-      .select("*")
-      .eq("id", resumeId)
-      .eq("user_id", user.id)
-      .single();
-
-    if (error || !data) {
+      return normalized;
+    } catch (error) {
       console.error("Failed to load resume:", error);
       setLoading(false);
       return null;
     }
-
-    const normalized = rowToResumeData(data);
-    setResumeData(normalized);
-    setLoading(false);
-    return normalized;
   };
 
   return (

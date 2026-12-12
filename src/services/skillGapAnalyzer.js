@@ -1,6 +1,6 @@
-import { supabase } from "../lib/supabaseClient";
 import { extractTextFromPDF as extractPdfText } from "../utils/pdfExtractor";
-import { apiPost } from "./apiClient";
+import { apiDelete, apiGet, apiPost } from "./apiClient";
+import { listResumes } from "./resumeApi";
 
 /**
  * Parse a resume PDF file or plain resume text using the Express backend
@@ -39,68 +39,50 @@ export async function extractTextFromPDF(file) {
 }
 
 /**
- * Save skill gap analysis result to Supabase
+ * Save skill gap analysis result via Express backend (`POST /api/skill-gap`).
  */
 export async function saveSkillGapAnalysis({ resumeData, jobDescription, result }) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("User not authenticated");
-
-  const { data, error } = await supabase
-    .from("skill_gap_analyses")
-    .insert({
-      user_id: user.id,
-      candidate_name: resumeData?.name || null,
-      candidate_role: resumeData?.role || null,
-      job_title: result?.job_title || null,
-      job_description: jobDescription,
-      match_score: result?.match_score ?? null,
-      matched_skills: result?.matched_skills || [],
-      missing_skills: result?.missing_skills || [],
-      jd_required_skills: result?.jd_required_skills || [],
-      strengths: result?.strengths || [],
-      weaknesses: result?.weaknesses || [],
-      overall_assessment: result?.overall_assessment || null,
-      roadmap: result?.roadmap || [],
-      resume_tips: result?.resume_tips || [],
-      resume_snapshot: resumeData || {},
-    })
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-  return data;
+  return await apiPost("/api/skill-gap", {
+    resumeData: resumeData || {},
+    jobDescription: String(jobDescription ?? ""),
+    result: result || {},
+  });
 }
 
 /**
- * Load all skill gap analyses for the current user
+ * Load all skill gap analyses for the current user (`GET /api/skill-gap`).
  */
 export async function loadSkillGapAnalyses() {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return [];
-
-  const { data, error } = await supabase
-    .from("skill_gap_analyses")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
-
-  if (error) return [];
-  return data || [];
+  try {
+    const data = await apiGet("/api/skill-gap");
+    return data || [];
+  } catch {
+    return [];
+  }
 }
 
 /**
- * Load a saved resume from Supabase for the current user
+ * Retrieve a single skill gap analysis by ID (`GET /api/skill-gap/:id`).
+ */
+export async function loadSkillGapAnalysisById(id) {
+  return await apiGet(`/api/skill-gap/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Delete a skill gap analysis by ID (`DELETE /api/skill-gap/:id`).
+ */
+export async function deleteSkillGapAnalysis(id) {
+  return await apiDelete(`/api/skill-gap/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Load saved resumes for the current user via Resume API (`GET /api/resumes`).
  */
 export async function loadUserResumes() {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return [];
-
-  const { data, error } = await supabase
-    .from("resumes")
-    .select("id, title, full_name, role, email, template_id, accent_color, profile_photo, updated_at, content")
-    .eq("user_id", user.id)
-    .order("updated_at", { ascending: false });
-
-  if (error) return [];
-  return data || [];
+  try {
+    const data = await listResumes();
+    return data || [];
+  } catch {
+    return [];
+  }
 }

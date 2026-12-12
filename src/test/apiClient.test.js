@@ -10,7 +10,7 @@ vi.mock("../lib/supabaseClient", () => ({
   },
 }));
 
-import { apiPost, apiRequest, ApiError } from "../services/apiClient";
+import { apiDelete, apiGet, apiPatch, apiPost, apiRequest, ApiError } from "../services/apiClient";
 
 const originalFetch = globalThis.fetch;
 
@@ -178,5 +178,34 @@ describe("apiClient", () => {
       status: 200,
       code: "INVALID_RESPONSE",
     });
+  });
+
+  it("supports apiGet, apiPatch, and apiDelete with Bearer auth and { success, data } unwrapping", async () => {
+    mockGetSession.mockResolvedValue({
+      data: { session: { access_token: "jwt-crud" } },
+      error: null,
+    });
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, data: [{ id: "r1" }] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, data: { id: "r1", title: "Updated" } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, data: { id: "r1", deleted: true } }), { status: 200 }));
+    globalThis.fetch = fetchMock;
+
+    expect(await apiGet("/api/resumes")).toEqual([{ id: "r1" }]);
+    expect(await apiPatch("/api/resumes/r1", { title: "Updated" })).toEqual({ id: "r1", title: "Updated" });
+    expect(await apiDelete("/api/resumes/r1")).toEqual({ id: "r1", deleted: true });
+
+    expect(fetchMock.mock.calls[0][1].method).toBe("GET");
+    expect(fetchMock.mock.calls[0][1].body).toBeUndefined();
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer jwt-crud");
+
+    expect(fetchMock.mock.calls[1][1].method).toBe("PATCH");
+    expect(fetchMock.mock.calls[1][1].headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ title: "Updated" });
+
+    expect(fetchMock.mock.calls[2][1].method).toBe("DELETE");
+    expect(fetchMock.mock.calls[2][1].body).toBeUndefined();
   });
 });

@@ -10,6 +10,7 @@ import {
   Clock, ChevronRight, Zap,
 } from "lucide-react";
 import { loadSkillGapAnalyses } from "../services/skillGapAnalyzer";
+import { createResume, deleteResume, listResumes } from "../services/resumeApi";
 import { filterAndSortResumes, RESUME_FILTER_OPTIONS } from "../lib/dashboardUtils";
 import { template } from "lodash";
 
@@ -408,55 +409,48 @@ export default function Dashboard() {
 
   const fetchResumes = async () => {
     setLoading(true);
-    const { data: { user: u } } = await supabase.auth.getUser();
-    if (!u) { setLoading(false); return; }
-    const { data, error } = await supabase
-      .from("resumes")
-      .select("id, title, full_name, role, email, template_id, accent_color, profile_photo, updated_at, created_at, content")
-      .eq("user_id", u.id)
-      .order("updated_at", { ascending: false });
-    if (!error) setResumes(data || []);
-    setLoading(false);
+    try {
+      const data = await listResumes();
+      setResumes(data || []);
+    } catch (err) {
+      console.error("Failed to fetch resumes:", err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDelete = async (id) => {
-    const { data: { user: u } } = await supabase.auth.getUser();
-    if (!u) return;
-    const { error } = await supabase.from("resumes").delete().eq("id", id).eq("user_id", u.id);
-    if (!error) {
+    try {
+      await deleteResume(id);
       setResumes(prev => prev.filter(r => r.id !== id));
       try {
         const draft = JSON.parse(localStorage.getItem("resume_draft") || "{}");
         if (draft?.id === id) localStorage.removeItem("resume_draft");
       } catch (_) {}
-    } else {
+    } catch {
       alert("Could not delete resume. Please try again.");
     }
   };
 
   const handleDuplicate = async (resume) => {
-    const { data: { user: u } } = await supabase.auth.getUser();
-    if (!u) return;
-    const { data, error } = await supabase
-      .from("resumes")
-      .insert({
-        user_id:          u.id,
+    try {
+      const data = await createResume({
         title:            `${resume.title || "Untitled"} (Copy)`,
-        full_name:        resume.full_name,
-        role:             resume.role,
-        email:            resume.email,
-        template_id:      resume.template_id,
-        accent_color:     resume.accent_color,
-        step_order:       resume.step_order,
-        section_titles:   resume.section_titles,
-        hide_skill_level: resume.hide_skill_level,
-        profile_photo:    resume.profile_photo,
-        content:          resume.content,
-        updated_at:       new Date().toISOString(),
-      })
-      .select()
-      .single();
-    if (!error && data) setResumes(prev => [data, ...prev]);
+        full_name:        resume.full_name ?? null,
+        role:             resume.role ?? null,
+        email:            resume.email ?? null,
+        template_id:      resume.template_id ?? null,
+        accent_color:     resume.accent_color ?? null,
+        step_order:       resume.step_order ?? [1, 2, 3, 4, 5],
+        section_titles:   resume.section_titles ?? {},
+        hide_skill_level: resume.hide_skill_level ?? false,
+        profile_photo:    resume.profile_photo ?? null,
+        content:          resume.content ?? {},
+      });
+      if (data) setResumes(prev => [data, ...prev]);
+    } catch (err) {
+      console.error("Failed to duplicate resume:", err);
+    }
   };
 
   const handleSignOut = async () => {
