@@ -9,9 +9,13 @@ const BASE_CONFIG = loadEnv({
   CORS_ORIGIN: "http://localhost:5173,http://localhost:4173",
   SUPABASE_URL: "https://example.supabase.co",
   SUPABASE_ANON_KEY: "test-anon-key",
+  GEMINI_API_KEY: "test-gemini-key",
+  GEMINI_MODEL: "gemini-2.5-flash",
   JSON_BODY_LIMIT: "1kb",
   RATE_LIMIT_WINDOW_MS: "60000",
   RATE_LIMIT_MAX: "50",
+  AI_RATE_LIMIT_WINDOW_MS: "60000",
+  AI_RATE_LIMIT_MAX: "10",
 });
 
 describe("Environment validation (loadEnv)", () => {
