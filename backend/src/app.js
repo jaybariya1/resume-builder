@@ -6,12 +6,16 @@ import { createSupabaseTokenVerifier } from "./lib/supabaseAuth.js";
 import { createAuthMiddleware } from "./middleware/authMiddleware.js";
 import { HttpError, notFoundHandler, createErrorHandler } from "./middleware/errorHandler.js";
 import { createHealthRouter } from "./routes/health.js";
+import { createGeminiClient } from "./lib/geminiClient.js";
+import { createAiRateLimiter } from "./middleware/aiRateLimit.js";
+import { createAiRouter } from "./routes/ai.js";
+import { createSkillGapRouter } from "./routes/skillGap.js";
 
 /**
  * Factory for the SkillSync AI Express application.
  * Accepts optional `verifyAccessToken` override for deterministic testing.
  */
-export function createApp({ config, verifyAccessToken, registerTestRoutes } = {}) {
+export function createApp({ config, verifyAccessToken, geminiClient, linkedinFetcher, registerTestRoutes } = {}) {
   if (!config) {
     throw new Error("createApp requires a validated config object");
   }
@@ -69,6 +73,14 @@ export function createApp({ config, verifyAccessToken, registerTestRoutes } = {}
 
   // Routes
   app.use("/api", createHealthRouter({ requireAuth }));
+
+  // AI & Skill Gap routes (Gemini credentials stay server-side only)
+  const gemini =
+    geminiClient ||
+    createGeminiClient({ apiKey: config.geminiApiKey, model: config.geminiModel });
+  const aiRateLimiter = createAiRateLimiter(config);
+  app.use("/api/ai", createAiRouter({ requireAuth, aiRateLimiter, gemini, linkedinFetcher }));
+  app.use("/api/skill-gap", createSkillGapRouter({ requireAuth, aiRateLimiter, gemini }));
 
   if (typeof registerTestRoutes === "function") {
     registerTestRoutes(app, { requireAuth });

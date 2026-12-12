@@ -52,6 +52,7 @@ export function createErrorHandler({ nodeEnv = "development" } = {}) {
       error: {
         code,
         message,
+        ...(Array.isArray(err?.details) ? { details: err.details } : {}),
       },
     });
   };

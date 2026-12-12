@@ -10,9 +10,13 @@ const envSchema = z.object({
     .default("http://localhost:5173,http://localhost:4173"),
   SUPABASE_URL: z.string().trim().url("SUPABASE_URL must be a valid URL"),
   SUPABASE_ANON_KEY: z.string().trim().min(1, "SUPABASE_ANON_KEY is required"),
+  GEMINI_API_KEY: z.string().trim().min(1, "GEMINI_API_KEY is required"),
+  GEMINI_MODEL: z.string().trim().min(1).default("gemini-2.5-flash"),
   JSON_BODY_LIMIT: z.string().trim().min(1).default("1mb"),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  AI_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
+  AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
 });
 
 export function parseCorsOrigins(raw) {
@@ -47,8 +51,12 @@ export function loadEnv(source = process.env) {
     corsOrigins,
     supabaseUrl: parsed.SUPABASE_URL,
     supabaseAnonKey: parsed.SUPABASE_ANON_KEY,
+    geminiApiKey: parsed.GEMINI_API_KEY,
+    geminiModel: parsed.GEMINI_MODEL,
     jsonBodyLimit: parsed.JSON_BODY_LIMIT,
     rateLimitWindowMs: parsed.RATE_LIMIT_WINDOW_MS,
     rateLimitMax: parsed.RATE_LIMIT_MAX,
+    aiRateLimitWindowMs: parsed.AI_RATE_LIMIT_WINDOW_MS,
+    aiRateLimitMax: parsed.AI_RATE_LIMIT_MAX,
   };
 }
